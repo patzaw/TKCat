@@ -1,7 +1,7 @@
 Package: TKCat
 Type: Package
 Title: Tailored Knowledge Catalog
-Version: 1.4.1
+Version: 1.4.2
 Authors@R: c(
     person(
         "Patrice", "Godard",
@@ -64,5 +64,5 @@ License: GPL-3
 Encoding: UTF-8
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2
 Config/testthat/edition: 3

@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TKCat</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +45,10 @@
       <small>Source: <a href="https://github.com/patzaw/TKCat/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.4.2" id="version-142">Version 1.4.2<a class="anchor" aria-label="anchor" href="#version-142"></a></h2>
+<ul><li>The number of rows of parquet files with more than 2^31 - 1 rows is now correctly read: it was <code>NA</code>, making <code><a href="../reference/as_chMDB.html">as_chMDB()</a></code> fail and <code><a href="../reference/dims.html">dims()</a></code> and <code><a href="../reference/as_fileMDB.html">as_fileMDB()</a></code> return wrong information.</li>
+</ul><!-----------------------------------------------------------------------------></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.1" id="version-141">Version 1.4.1<a class="anchor" aria-label="anchor" href="#version-141"></a></h2>
 <ul><li>Parquet files are not memory mapped anymore when read: on Windows, mapped files could not be overwritten, moved or removed, making <code><a href="../reference/as_parquetMDB.html">as_parquetMDB()</a></code> fail on metaMDB.</li>

@@ -1,6 +1,13 @@
 <!----------------------------------------------------------------------------->
 <!----------------------------------------------------------------------------->
 
+## Version 1.4.2
+
+- The number of rows of parquet files with more than 2^31 - 1 rows is now
+correctly read: it was `NA`, making `as_chMDB()` fail and `dims()` and
+`as_fileMDB()` return wrong information.
+
+<!----------------------------------------------------------------------------->
 ## Version 1.4.1
 
 - Parquet files are not memory mapped anymore when read: on Windows, mapped

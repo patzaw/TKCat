@@ -647,7 +647,7 @@ dims.parquetMDB <- function(x, ...) {
           records <- as.numeric(nr) * as.numeric(nc)
         } else {
           r <- .pq_reader(f)
-          nr <- r$num_rows
+          nr <- .pq_nrow(f)
           nc <- r$num_columns
           format <- "table"
           records <- nr
@@ -1178,8 +1178,9 @@ PQ_RG_ROWS <- 2^20
   arrow::ParquetFileReader$create(f, mmap = FALSE)
 }
 
+## ParquetFileReader$num_rows is a 32-bit integer: NA above 2^31 - 1 rows
 .pq_nrow <- function(f) {
-  .pq_reader(f)$num_rows
+  as.numeric(nrow(arrow::open_dataset(f)))
 }
 
 .pq_colnames <- function(f) {
@@ -1193,7 +1194,10 @@ PQ_RG_ROWS <- 2^20
     return(numeric())
   }
   if (n == 1) {
-    return(r$num_rows)
+    nr <- suppressWarnings(r$num_rows)
+    if (!is.na(nr)) {
+      return(as.numeric(nr))
+    }
   }
   vapply(
     seq_len(n) - 1L,
@@ -1291,8 +1295,7 @@ PQ_RG_ROWS <- 2^20
 ## Number of rows and columns of a matrix
 .pq_matrix_dim <- function(f, layout = .pq_layout(f)) {
   if (layout == "file") {
-    r <- .pq_reader(f)
-    return(c(r$num_rows, r$num_columns - 1))
+    return(c(.pq_nrow(f), .pq_reader(f)$num_columns - 1))
   }
   return(c(
     .pq_nrow(file.path(f, "rows.parquet")),

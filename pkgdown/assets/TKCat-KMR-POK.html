@@ -12,7 +12,7 @@
 
 <meta name="author" content="Patrice Godard" />
 
-<meta name="date" content="2026-11-24" />
+<meta name="date" content="2026-12-14" />
 
 <title>Defining and using Requirements for Knowledge Management (KMR) in TKCat</title>
 
@@ -342,7 +342,7 @@ code > span.er { color: #a61717; background-color: #e3d2d2; }
 <h1 class="title toc-ignore">Defining and using Requirements for
 Knowledge Management (KMR) in TKCat</h1>
 <h4 class="author">Patrice Godard</h4>
-<h4 class="date">November 24, 2026</h4>
+<h4 class="date">December 14, 2026</h4>
 
 
 <div id="TOC">
@@ -639,24 +639,24 @@ functions.</p>
 <li><p>Get supported features:</p>
 <div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">list_table_features</span>(ebkm, <span class="st">&quot;samples&quot;</span>)</span></code></pre></div>
 <pre><code>## # A tibble: 5 × 5
-##   table   feature     mandatory feature.description         properties                                                             
-##   &lt;chr&gt;   &lt;chr&gt;       &lt;lgl&gt;     &lt;chr&gt;                       &lt;chr&gt;                                                                  
-## 1 samples description TRUE      description of a record     value                                                                  
-## 2 samples name        TRUE      name/identifier of a record value                                                                  
-## 3 samples age         FALSE     Elapsed time since birth    value                                                                  
-## 4 samples sex         FALSE     Subject sex                 value                                                                  
-## 5 samples tissue      FALSE     Name of a biological tissue identifier, reference, value, (relative side), (side), (side reference)</code></pre></li>
+##   table   feature     mandatory feature.description         properties                                           
+##   &lt;chr&gt;   &lt;chr&gt;       &lt;lgl&gt;     &lt;chr&gt;                       &lt;chr&gt;                                                
+## 1 samples description TRUE      description of a record     value                                                
+## 2 samples name        TRUE      name/identifier of a record value                                                
+## 3 samples age         FALSE     Elapsed time since birth    value                                                
+## 4 samples sex         FALSE     Subject sex                 value                                                
+## 5 samples tissue      FALSE     Name of a biological tissue identifier, reference, value, (relative side), (side…</code></pre></li>
 <li><p>Details about feature properties:</p>
 <div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="fu">list_feature_properties</span>(ebkm, <span class="st">&quot;tissue&quot;</span>)</span></code></pre></div>
 <pre><code>## # A tibble: 6 × 6
-##   feature property       type      mandatory measurement description                                                 
-##   &lt;chr&gt;   &lt;chr&gt;          &lt;chr&gt;     &lt;lgl&gt;     &lt;chr&gt;       &lt;chr&gt;                                                       
-## 1 tissue  identifier     character TRUE      &lt;NA&gt;        Identifier in reference database                            
-## 2 tissue  reference      character TRUE      &lt;NA&gt;        Reference database                                          
-## 3 tissue  value          character TRUE      &lt;NA&gt;        &lt;NA&gt;                                                        
-## 4 tissue  relative side  character FALSE     &lt;NA&gt;        Sampling relative side                                      
-## 5 tissue  side           character FALSE     &lt;NA&gt;        Sampling side                                               
-## 6 tissue  side reference character FALSE     &lt;NA&gt;        Reference for relative side (e.g., Handedness, treatment...)</code></pre></li>
+##   feature property       type      mandatory measurement description                                             
+##   &lt;chr&gt;   &lt;chr&gt;          &lt;chr&gt;     &lt;lgl&gt;     &lt;chr&gt;       &lt;chr&gt;                                                   
+## 1 tissue  identifier     character TRUE      &lt;NA&gt;        Identifier in reference database                        
+## 2 tissue  reference      character TRUE      &lt;NA&gt;        Reference database                                      
+## 3 tissue  value          character TRUE      &lt;NA&gt;        &lt;NA&gt;                                                    
+## 4 tissue  relative side  character FALSE     &lt;NA&gt;        Sampling relative side                                  
+## 5 tissue  side           character FALSE     &lt;NA&gt;        Sampling side                                           
+## 6 tissue  side reference character FALSE     &lt;NA&gt;        Reference for relative side (e.g., Handedness, treatmen…</code></pre></li>
 <li><p>Get property supported values:</p>
 <div class="sourceCode" id="cb15"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="fu">list_property_values</span>(ebkm, <span class="st">&quot;sex&quot;</span>, <span class="st">&quot;value&quot;</span>)</span></code></pre></div>
 <pre><code>## # A tibble: 2 × 4

@@ -387,7 +387,7 @@ mhpo_db
     ## For demonstrating ReDaMoR and TKCat capabilities, a very few information from the HPO (human phenotype ontology) has been extracted
     ## (https://hpo.jax.org/)
     ## 
-    ## Timestamp: 2026-11-24 11:27:07.104432
+    ## Timestamp: 2026-12-14 10:27:24.209998
     ## 
 
 ### Documenting collection members
@@ -436,7 +436,7 @@ mhpo_db
     ## For demonstrating ReDaMoR and TKCat capabilities, a very few information from the HPO (human phenotype ontology) has been extracted
     ## (https://hpo.jax.org/)
     ## 
-    ## Timestamp: 2026-11-24 11:27:07.104432
+    ## Timestamp: 2026-12-14 10:27:24.209998
     ## 
 
 However, as just discussed, the *HPO_hp* table refers to human
@@ -560,7 +560,7 @@ mhpo_db
     ## For demonstrating ReDaMoR and TKCat capabilities, a very few information from the HPO (human phenotype ontology) has been extracted
     ## (https://hpo.jax.org/)
     ## 
-    ## Timestamp: 2026-11-24 11:27:07.104432
+    ## Timestamp: 2026-12-14 10:27:24.209998
     ## 
 
 And the documented collection members of an MDB can be displayed as
@@ -698,7 +698,7 @@ read_fileMDB(file.path(tmpDir, "miniHPO"))
     ## For demonstrating ReDaMoR and TKCat capabilities, a very few information from the HPO (human phenotype ontology) has been extracted
     ## (https://hpo.jax.org/)
     ## 
-    ## Timestamp: 2026-11-24 11:27:07
+    ## Timestamp: 2026-12-14 10:27:24
     ## 
 
 Also writing these data and related information in text files make them
