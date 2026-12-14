@@ -1363,8 +1363,18 @@ code chunk below shows how to scan a directory for all *fileMDB* it contains.
 The `as_memoMDB()` function load all the data in memory and checks that all the
 model constraints are fulfilled (this step is optional). When `overwrite`
 parameter of the `as_chMDB()` function is set to FALSE (default), the potential
-existing version is archived before being updated. When `overwrite` is set to
-TRUE, the potential existing version is overwritten without being archived.
+existing version is archived and replaced by the new one. When `overwrite` is
+set to TRUE, the potential existing version is overwritten without being
+archived.
+
+When an existing version is archived, it remains available during the upload
+of the new one: data are first written in staging tables which take the place
+of the current version only at the end of the upload. If the upload fails, the
+existing version is not modified. If the R session is killed during this
+operation, the push remains pending and no new version can be pushed.
+The `check_chMDB()` function reports such a pending push (and other possible
+inconsistencies) and the `repair_chMDB()` function either rolls it back or
+completes it.
 
 ```{r, eval=FALSE}
 lc <- scan_MDBs("MDB_directory")
@@ -1375,6 +1385,9 @@ for(r in toFeed){
    lr <- as_memoMDB(lc[[r]])
    cr <- as_chMDB(lr, k, overwrite=FALSE)
 }
+## Check the consistency of a chMDB and repair an interrupted push
+# check_chMDB(k, "CHEMBL")
+# repair_chMDB(k, "CHEMBL", action="rollback")
 ```
 
 #### Deleting a chMDB

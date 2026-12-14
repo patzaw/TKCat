@@ -112,6 +112,9 @@
 - [`change_chTKCat_password()`](https://patzaw.github.io/TKCat/reference/change_chTKCat_password.md)
   : Change chTKCat password
 
+- [`check_chMDB()`](https://patzaw.github.io/TKCat/reference/check_chMDB.md)
+  : Check the consistency of a chMDB in a chTKCat
+
 - [`check_chTKCat()`](https://patzaw.github.io/TKCat/reference/check_chTKCat.md)
   : Check a chTKCat object
 
@@ -432,6 +435,9 @@
 
 - [`remove_chTKCat_collection()`](https://patzaw.github.io/TKCat/reference/remove_chTKCat_collection.md)
   : Remove a collection from a chTKCat database
+
+- [`repair_chMDB()`](https://patzaw.github.io/TKCat/reference/repair_chMDB.md)
+  : Repair a chMDB in a chTKCat
 
 - [`rm_km_feature()`](https://patzaw.github.io/TKCat/reference/rm_km_feature.md)
   : Remove KM feature specifications from an MDB object

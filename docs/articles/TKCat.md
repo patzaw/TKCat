@@ -387,7 +387,7 @@ mhpo_db
     ## For demonstrating ReDaMoR and TKCat capabilities, a very few information from the HPO (human phenotype ontology) has been extracted
     ## (https://hpo.jax.org/)
     ## 
-    ## Timestamp: 2026-12-14 10:27:24.209998
+    ## Timestamp: 2026-12-14 11:53:38.211482
     ## 
 
 ### Documenting collection members
@@ -436,7 +436,7 @@ mhpo_db
     ## For demonstrating ReDaMoR and TKCat capabilities, a very few information from the HPO (human phenotype ontology) has been extracted
     ## (https://hpo.jax.org/)
     ## 
-    ## Timestamp: 2026-12-14 10:27:24.209998
+    ## Timestamp: 2026-12-14 11:53:38.211482
     ## 
 
 However, as just discussed, the *HPO_hp* table refers to human
@@ -560,7 +560,7 @@ mhpo_db
     ## For demonstrating ReDaMoR and TKCat capabilities, a very few information from the HPO (human phenotype ontology) has been extracted
     ## (https://hpo.jax.org/)
     ## 
-    ## Timestamp: 2026-12-14 10:27:24.209998
+    ## Timestamp: 2026-12-14 11:53:38.211482
     ## 
 
 And the documented collection members of an MDB can be displayed as
@@ -698,7 +698,7 @@ read_fileMDB(file.path(tmpDir, "miniHPO"))
     ## For demonstrating ReDaMoR and TKCat capabilities, a very few information from the HPO (human phenotype ontology) has been extracted
     ## (https://hpo.jax.org/)
     ## 
-    ## Timestamp: 2026-12-14 10:27:24
+    ## Timestamp: 2026-12-14 11:53:38
     ## 
 
 Also writing these data and related information in text files make them
@@ -1753,18 +1753,18 @@ search_MDB_fields(k, "disease")  # Search a field about "disease"
     ## # A tibble: 12 × 7
     ##    resource table                  name            comment type  nullable unique
     ##    <chr>    <chr>                  <chr>           <chr>   <chr> <lgl>    <lgl> 
-    ##  1 HPO      HPO_diseaseHP          db              "Disea… char… FALSE    FALSE 
-    ##  2 HPO      HPO_diseaseSynonyms    db              "Disea… char… FALSE    FALSE 
-    ##  3 HPO      HPO_diseases           db              "Disea… char… FALSE    FALSE 
-    ##  4 HPO      HPO_diseaseHP          id              "Disea… char… FALSE    FALSE 
-    ##  5 HPO      HPO_diseaseSynonyms    id              "Disea… char… FALSE    FALSE 
-    ##  6 HPO      HPO_diseases           id              "Disea… char… FALSE    FALSE 
-    ##  7 HPO      HPO_diseases           label           "Disea… char… FALSE    FALSE 
-    ##  8 HPO      HPO_diseaseSynonyms    synonym         "Disea… char… FALSE    FALSE 
-    ##  9 CHEMBL   CHEMBL_drug_indication DB              "Datab… char… FALSE    FALSE 
-    ## 10 CHEMBL   CHEMBL_drug_mechanism  disease_effica… ""      char… TRUE     FALSE 
-    ## 11 CHEMBL   CHEMBL_drug_indication id              "Disea… char… FALSE    FALSE 
-    ## 12 CHEMBL   CHEMBL_drug_indication name            "Term … char… FALSE    FALSE
+    ##  1 CHEMBL   CHEMBL_drug_indication DB              "Datab… char… FALSE    FALSE 
+    ##  2 CHEMBL   CHEMBL_drug_mechanism  disease_effica… ""      char… TRUE     FALSE 
+    ##  3 CHEMBL   CHEMBL_drug_indication id              "Disea… char… FALSE    FALSE 
+    ##  4 CHEMBL   CHEMBL_drug_indication name            "Term … char… FALSE    FALSE 
+    ##  5 HPO      HPO_diseaseHP          db              "Disea… char… FALSE    FALSE 
+    ##  6 HPO      HPO_diseaseSynonyms    db              "Disea… char… FALSE    FALSE 
+    ##  7 HPO      HPO_diseases           db              "Disea… char… FALSE    FALSE 
+    ##  8 HPO      HPO_diseaseHP          id              "Disea… char… FALSE    FALSE 
+    ##  9 HPO      HPO_diseaseSynonyms    id              "Disea… char… FALSE    FALSE 
+    ## 10 HPO      HPO_diseases           id              "Disea… char… FALSE    FALSE 
+    ## 11 HPO      HPO_diseases           label           "Disea… char… FALSE    FALSE 
+    ## 12 HPO      HPO_diseaseSynonyms    synonym         "Disea… char… FALSE    FALSE
 
 ``` r
 
@@ -2063,8 +2063,20 @@ constraints are fulfilled (this step is optional). When `overwrite`
 parameter of the
 [`as_chMDB()`](https://patzaw.github.io/TKCat/reference/as_chMDB.md)
 function is set to FALSE (default), the potential existing version is
-archived before being updated. When `overwrite` is set to TRUE, the
-potential existing version is overwritten without being archived.
+archived and replaced by the new one. When `overwrite` is set to TRUE,
+the potential existing version is overwritten without being archived.
+
+When an existing version is archived, it remains available during the
+upload of the new one: data are first written in staging tables which
+take the place of the current version only at the end of the upload. If
+the upload fails, the existing version is not modified. If the R session
+is killed during this operation, the push remains pending and no new
+version can be pushed. The
+[`check_chMDB()`](https://patzaw.github.io/TKCat/reference/check_chMDB.md)
+function reports such a pending push (and other possible
+inconsistencies) and the
+[`repair_chMDB()`](https://patzaw.github.io/TKCat/reference/repair_chMDB.md)
+function either rolls it back or completes it.
 
 ``` r
 
@@ -2076,6 +2088,9 @@ for(r in toFeed){
    lr <- as_memoMDB(lc[[r]])
    cr <- as_chMDB(lr, k, overwrite=FALSE)
 }
+## Check the consistency of a chMDB and repair an interrupted push
+# check_chMDB(k, "CHEMBL")
+# repair_chMDB(k, "CHEMBL", action="rollback")
 ```
 
 ##### Deleting a chMDB

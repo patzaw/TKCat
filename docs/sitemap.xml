@@ -42,6 +42,7 @@
 <url><loc>https://patzaw.github.io/TKCat/reference/ch_join_query.html</loc></url>
 <url><loc>https://patzaw.github.io/TKCat/reference/ch_union_query.html</loc></url>
 <url><loc>https://patzaw.github.io/TKCat/reference/change_chTKCat_password.html</loc></url>
+<url><loc>https://patzaw.github.io/TKCat/reference/check_chMDB.html</loc></url>
 <url><loc>https://patzaw.github.io/TKCat/reference/check_chTKCat.html</loc></url>
 <url><loc>https://patzaw.github.io/TKCat/reference/collection_members.html</loc></url>
 <url><loc>https://patzaw.github.io/TKCat/reference/compare_MDB.html</loc></url>
@@ -139,6 +140,7 @@
 <url><loc>https://patzaw.github.io/TKCat/reference/relational_tables.html</loc></url>
 <url><loc>https://patzaw.github.io/TKCat/reference/remove_chMDB_user.html</loc></url>
 <url><loc>https://patzaw.github.io/TKCat/reference/remove_chTKCat_collection.html</loc></url>
+<url><loc>https://patzaw.github.io/TKCat/reference/repair_chMDB.html</loc></url>
 <url><loc>https://patzaw.github.io/TKCat/reference/rm_km_feature.html</loc></url>
 <url><loc>https://patzaw.github.io/TKCat/reference/rm_km_table.html</loc></url>
 <url><loc>https://patzaw.github.io/TKCat/reference/scan_MDBs.html</loc></url>

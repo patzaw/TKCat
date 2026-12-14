@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TKCat</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -102,6 +102,25 @@ materialize (default: TRUE)</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <a href="chMDB.html">chMDB</a> object.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>When a timestamp is provided and the database is already populated
+(and <code>overwrite</code> is FALSE), the current instance is archived and <code>x</code> becomes
+the current instance. In this case the push is <em>staged</em>: data are first
+uploaded in staging tables, next to the current instance which remains
+available during the whole upload. Then the current instance is
+archived and the staging tables take its place: this swap only relies on
+table renaming and takes a few seconds, during which queries on the database
+can fail or return a mix of the former and of the new instance.</p>
+<p>If the upload fails, the staging tables are dropped and the current instance
+is not modified. If the R session is killed during a staged push, or if the
+swap fails, the push remains <em>pending</em>: staging tables and a journal table
+(<code>___Push___</code>) are left in the database and no new push is accepted. Use
+<code><a href="check_chMDB.html">check_chMDB()</a></code> to get the state of the database and <code><a href="repair_chMDB.html">repair_chMDB()</a></code> to
+roll back or to complete the pending push.</p>
+<p>In all the other cases (database not populated yet, or <code>overwrite</code> set to
+TRUE), data are directly written in the current instance.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

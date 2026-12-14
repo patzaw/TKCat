@@ -1,6 +1,29 @@
 <!----------------------------------------------------------------------------->
 <!----------------------------------------------------------------------------->
 
+## Version 1.5.0
+
+- `as_chMDB()`: when a new instance of a populated chMDB is pushed with a
+timestamp, data are now uploaded in staging tables before the current instance
+is archived. The current instance remains available during the whole upload
+(it was not available before) and it is not modified if the upload fails
+(it was left archived before). The archiving of the current instance and
+the promotion of the new one only rely on table renaming at the end of the
+upload.
+- During such a push, a journal table (`___Push___`) and staging tables are
+visible in the database. If the R session is killed during the push, they are
+left in the database and `as_chMDB()` does not accept any new push until the
+pending one is repaired.
+- New `check_chMDB()` function: reports a pending push, inconsistencies
+between timestamps and tables, missing tables and orphan tables of a chMDB.
+- New `repair_chMDB()` function: rolls back or completes a pending push and
+drops orphan tables on request.
+- The storage of chMDBs in ClickHouse is not modified: no migration is
+required and former versions of the package can still read them. However,
+former versions of the package should not be used to push data in a chMDB
+with a pending push.
+
+<!----------------------------------------------------------------------------->
 ## Version 1.4.2
 
 - The number of rows of parquet files with more than 2^31 - 1 rows is now

@@ -2295,6 +2295,963 @@ unarchive_chMDB <- function(x, name) {
 
 
 ###############################################################################@
+## Staged push ----
+##
+## When a new instance of a populated chMDB is pushed with a timestamp
+## (see as_chMDB()), the data are first uploaded in staging tables. Then the
+## current instance is archived and the staging tables are promoted: this swap
+## relies only on table renaming and on the update of the ___Timestamps___
+## table. The whole operation is planned in a journal table (PUSH_TABLE)
+## existing only during the push. Each table of the plan has 3 distinct names:
+## its natural name, its staging name and its archive name. Therefore the
+## state of each table can be derived from the existing table names and an
+## interrupted push can be either completed or rolled back.
+
+### Journal ----
+
+.push_journal_exists <- function(x, name) {
+  PUSH_TABLE %in% list_tables(x$chcon, dbNames = name)$name
+}
+
+.write_push_journal <- function(x, name, plan) {
+  write_MergeTree(
+    con = x$chcon,
+    dbName = name,
+    tableName = PUSH_TABLE,
+    value = plan,
+    rtypes = c(
+      "timestamp" = "POSIXct",
+      "started" = "POSIXct",
+      "user" = "character",
+      "table" = "character",
+      "instance" = "character",
+      "archive" = "character",
+      "status" = "character"
+    ),
+    sortKey = "table"
+  )
+}
+
+.mark_push_uploaded <- function(x, name) {
+  j <- .read_push_journal(x, name)
+  ch_insert(
+    con = x$chcon,
+    dbName = name,
+    tableName = PUSH_TABLE,
+    value = dplyr::tibble(
+      timestamp = j$timestamp[1],
+      started = j$started[1],
+      user = j$user[1],
+      table = "",
+      instance = "",
+      archive = "",
+      status = "uploaded"
+    )
+  )
+}
+
+.read_push_journal <- function(x, name) {
+  get_query(
+    x,
+    sprintf("SELECT * FROM `%s`.`%s`", name, PUSH_TABLE),
+    format = "TabSeparatedWithNamesAndTypes"
+  )
+}
+
+.drop_push_journal <- function(x, name) {
+  get_query(
+    x,
+    sprintf("DROP TABLE IF EXISTS `%s`.`%s`", name, PUSH_TABLE)
+  )
+  invisible()
+}
+
+.push_plan <- function(x, name) {
+  j <- .read_push_journal(x, name)
+  list(
+    plan = j[which(j$status == "planned"), ],
+    uploaded = any(j$status == "uploaded"),
+    timestamp = j$timestamp[1],
+    started = j$started[1],
+    user = j$user[1]
+  )
+}
+
+## State of each table of a plan according to existing tables
+.push_table_states <- function(plan, existing) {
+  hasS <- plan$instance != ""
+  hasA <- plan$archive != ""
+  nat <- plan$table %in% existing
+  stg <- hasS & plan$instance %in% existing
+  arc <- hasA & plan$archive %in% existing
+  dplyr::case_when(
+    ## Table in the old and in the new instance
+    hasS & hasA & nat & stg & !arc ~ "not swapped",
+    hasS & hasA & !nat & stg & arc ~ "half swapped",
+    hasS & hasA & nat & !stg & arc ~ "swapped",
+    hasS & hasA & nat & !stg & !arc ~ "not staged",
+    ## Table only in the new instance
+    hasS & !hasA & !nat & stg ~ "not swapped",
+    hasS & !hasA & nat & !stg ~ "swapped",
+    hasS & !hasA & !nat & !stg ~ "not staged",
+    ## Table only in the old instance
+    !hasS & hasA & nat & !arc ~ "not swapped",
+    !hasS & hasA & !nat & arc ~ "swapped",
+    TRUE ~ "inconsistent"
+  )
+}
+
+### Helpers ----
+
+.sql_in <- function(v) {
+  paste0("'", paste(unique(v), collapse = "', '"), "'")
+}
+
+.ts_num <- function(ts) {
+  sprintf("%.0f", as.numeric(ts))
+}
+
+.rename_chTables <- function(x, name, from, to) {
+  get_query(
+    x,
+    paste(
+      "RENAME TABLE",
+      paste(
+        sprintf("`%s`.`%s` TO `%s`.`%s`", name, from, name, to),
+        collapse = ", "
+      )
+    )
+  )
+  invisible()
+}
+
+## Synchronous deletion of records in the ___Timestamps___ table: the
+## mutation must be finished before any other modification of this table.
+.delete_chMDB_timestamps <- function(x, name, where) {
+  get_query(
+    x,
+    sprintf(
+      paste(
+        "ALTER TABLE `%s`.`___Timestamps___` DELETE WHERE %s",
+        "SETTINGS mutations_sync = 1"
+      ),
+      name,
+      where
+    )
+  )
+  invisible()
+}
+
+.get_chMDB_tst <- function(x, name) {
+  tst <- suppressWarnings(list_chMDB_timestamps(x, name))
+  if (is.null(tst)) {
+    tst <- dplyr::tibble(
+      timestamp = as.POSIXct(character()),
+      table = character(),
+      instance = character()
+    )
+    attr(tst, "current") <- as.POSIXct(NA)
+  }
+  return(tst)
+}
+
+## Sub-tables referenced by matrix tables.
+## - fieldsInstance: the instance of the ___Fields___ table to consider
+## - instMap: a named vector providing the instance of each table
+.chMDB_subtables <- function(x, name, fieldsInstance, instMap, existing) {
+  if (
+    length(fieldsInstance) != 1 ||
+      is.na(fieldsInstance) ||
+      !fieldsInstance %in% existing
+  ) {
+    return(character())
+  }
+  mt <- get_query(
+    x,
+    sprintf(
+      "SELECT DISTINCT table FROM `%s`.`%s` WHERE type='column'",
+      name,
+      fieldsInstance
+    ),
+    format = "TabSeparatedWithNamesAndTypes"
+  )$table
+  mi <- as.character(instMap[mt])
+  mi <- mi[which(!is.na(mi) & mi %in% existing)]
+  toRet <- character()
+  for (i in mi) {
+    st <- try(
+      get_query(
+        x,
+        sprintf("SELECT DISTINCT table FROM `%s`.`%s`", name, i),
+        format = "TabSeparatedWithNamesAndTypes"
+      )$table,
+      silent = TRUE
+    )
+    if (!inherits(st, "try-error")) {
+      toRet <- c(toRet, st)
+    }
+  }
+  return(unique(as.character(toRet)))
+}
+
+## All the tables referenced in a chMDB
+.chMDB_table_refs <- function(x, name) {
+  existing <- list_tables(x$chcon, dbNames = name)$name
+  tst <- .get_chMDB_tst(x, name)
+
+  ## Current instance: natural names
+  natural <- character()
+  if ("___Tables___" %in% existing) {
+    natural <- get_query(
+      x,
+      sprintf("SELECT name FROM `%s`.`___Tables___`", name),
+      format = "TabSeparatedWithNamesAndTypes"
+    )$name
+  }
+  naturalSub <- .chMDB_subtables(
+    x,
+    name,
+    "___Fields___",
+    rlang::set_names(natural),
+    existing
+  )
+
+  ## Timestamped instances
+  instances <- unique(tst$instance)
+  instancesSub <- character()
+  uts <- unique(tst$timestamp)
+  for (i in seq_along(uts)) {
+    tsi <- tst[which(tst$timestamp == uts[i]), ]
+    instancesSub <- c(
+      instancesSub,
+      .chMDB_subtables(
+        x,
+        name,
+        tsi$instance[match("___Fields___", tsi$table)],
+        rlang::set_names(tsi$instance, tsi$table),
+        existing
+      )
+    )
+  }
+
+  ## Pending push
+  pending <- pendingSub <- character()
+  if (PUSH_TABLE %in% existing) {
+    plan <- .push_plan(x, name)$plan
+    pending <- setdiff(c(plan$table, plan$instance, plan$archive), "")
+    staged <- plan[which(plan$instance != ""), ]
+    pendingSub <- .chMDB_subtables(
+      x,
+      name,
+      staged$instance[match("___Fields___", staged$table)],
+      rlang::set_names(staged$instance, staged$table),
+      existing
+    )
+  }
+
+  list(
+    existing = existing,
+    tst = tst,
+    natural = natural,
+    naturalSub = naturalSub,
+    instances = instances,
+    instancesSub = unique(instancesSub),
+    pending = pending,
+    pendingSub = pendingSub
+  )
+}
+
+## Number of seconds since the last modification of tables.
+## NA is returned when it cannot be determined, for example when the user
+## is not allowed to query the system.parts table.
+.chMDB_last_write <- function(x, name, tables) {
+  if (length(tables) == 0) {
+    return(as.numeric(NA))
+  }
+  ages <- try(
+    get_query(
+      x,
+      sprintf(
+        paste(
+          "SELECT count() AS n,",
+          " dateDiff('second', max(modification_time), now()) AS age",
+          " FROM system.parts WHERE database='%s' AND table IN (%s)",
+          " UNION ALL ",
+          "SELECT count() AS n,",
+          " dateDiff('second', max(metadata_modification_time), now()) AS age",
+          " FROM system.tables WHERE database='%s' AND name IN (%s)"
+        ),
+        name,
+        .sql_in(tables),
+        name,
+        .sql_in(tables)
+      ),
+      format = "TabSeparatedWithNamesAndTypes"
+    ),
+    silent = TRUE
+  )
+  if (inherits(ages, "try-error")) {
+    return(as.numeric(NA))
+  }
+  ages <- as.numeric(ages$age[which(ages$n > 0)])
+  if (length(ages) == 0) {
+    return(as.numeric(NA))
+  }
+  return(min(ages))
+}
+
+### Swap ----
+
+## Archive the current instance and promote the staging tables of a pending
+## push. Every step checks the state of the database and skips what is
+## already done: the function can be called again after an interruption.
+.swap_chMDB_instance <- function(
+  x,
+  name,
+  defaultTS = as.POSIXct("1970-01-01 00:00.0", tz = "UTC")
+) {
+  pp <- .push_plan(x, name)
+  if (!pp$uploaded) {
+    stop("The upload of the pending push is not finished: it cannot be swapped")
+  }
+  plan <- pp$plan
+  newTS <- pp$timestamp
+
+  .swap_step_default_ts(x, name, plan, defaultTS)
+  .swap_step_renames(x, name, plan)
+  current <- attr(.get_chMDB_tst(x, name), "current")
+  if (is.na(current) || current != newTS) {
+    .swap_step_archive_rows(x, name, plan, newTS)
+    .swap_step_delete_rows(x, name, plan, newTS)
+    .swap_step_register(x, name, newTS)
+  }
+  update_chMDB_grants(x, name)
+  .drop_push_journal(x, name)
+  invisible()
+}
+
+## Step 1: set a default timestamp when the current instance does not have any
+.swap_step_default_ts <- function(x, name, plan, defaultTS) {
+  tst <- .get_chMDB_tst(x, name)
+  existing <- list_tables(x$chcon, dbNames = name)$name
+  states <- .push_table_states(plan, existing)
+  if (
+    is.na(attr(tst, "current")) &&
+      all(states == "not swapped") &&
+      !any(tst$instance %in% setdiff(plan$archive, ""))
+  ) {
+    set_chMDB_timestamp(x, name, defaultTS)
+  }
+  invisible()
+}
+
+## Step 2: rename the tables (data tables first)
+.swap_step_renames <- function(x, name, plan) {
+  existing <- list_tables(x$chcon, dbNames = name)$name
+  plan$state <- .push_table_states(plan, existing)
+  wrong <- plan$table[which(
+    !plan$state %in% c("not swapped", "half swapped", "swapped")
+  )]
+  if (length(wrong) > 0) {
+    stop(
+      "Unexpected state of the following tables: ",
+      paste(wrong, collapse = ", ")
+    )
+  }
+  plan <- plan[order(plan$table %in% names(CHMDB_DATA_MODEL)), ]
+  for (i in seq_len(nrow(plan))) {
+    tn <- plan$table[i]
+    sn <- plan$instance[i]
+    an <- plan$archive[i]
+    from <- to <- character()
+    if (plan$state[i] == "not swapped") {
+      if (an != "") {
+        from <- c(from, tn)
+        to <- c(to, an)
+      }
+      if (sn != "") {
+        from <- c(from, sn)
+        to <- c(to, tn)
+      }
+    }
+    if (plan$state[i] == "half swapped") {
+      from <- sn
+      to <- tn
+    }
+    if (length(from) > 0) {
+      .rename_chTables(x, name, from, to)
+    }
+  }
+  invisible()
+}
+
+## Step 3: make the timestamps of the archived tables point to archive names.
+## The former records are kept until step 4.
+.swap_step_archive_rows <- function(x, name, plan, newTS) {
+  tst <- .get_chMDB_tst(x, name) |>
+    dplyr::select("timestamp", "table", "instance")
+  arch <- plan[which(plan$archive != ""), ]
+  toAdd <- tst |>
+    dplyr::filter(
+      .data$instance %in% arch$table,
+      .data$timestamp != !!newTS
+    ) |>
+    dplyr::mutate(
+      instance = arch$archive[match(.data$instance, arch$table)]
+    ) |>
+    dplyr::anti_join(tst, by = c("timestamp", "table", "instance"))
+  if (nrow(toAdd) > 0) {
+    ch_insert(
+      con = x$chcon,
+      dbName = name,
+      tableName = "___Timestamps___",
+      value = toAdd
+    )
+  }
+  invisible()
+}
+
+## Step 4: remove the former timestamps records of the archived tables
+.swap_step_delete_rows <- function(x, name, plan, newTS) {
+  tst <- .get_chMDB_tst(x, name) |>
+    dplyr::select("timestamp", "table", "instance")
+  arch <- plan[which(plan$archive != ""), ]
+  toRm <- tst |>
+    dplyr::filter(
+      .data$instance %in% arch$table,
+      .data$timestamp != !!newTS
+    )
+  if (nrow(toRm) > 0) {
+    ## Each record to remove must have been replaced first
+    expected <- toRm |>
+      dplyr::mutate(
+        instance = arch$archive[match(.data$instance, arch$table)]
+      ) |>
+      dplyr::anti_join(tst, by = c("timestamp", "table", "instance"))
+    if (nrow(expected) > 0) {
+      stop("Archive timestamps are missing: timestamps are not modified")
+    }
+    .delete_chMDB_timestamps(
+      x,
+      name,
+      sprintf(
+        "instance IN (%s) AND timestamp != %s",
+        .sql_in(arch$table),
+        .ts_num(newTS)
+      )
+    )
+  }
+  current <- attr(.get_chMDB_tst(x, name), "current")
+  if (!is.na(current)) {
+    stop("The former instance is still referenced as the current one")
+  }
+  invisible()
+}
+
+## Step 5: register the new instance as the current one
+.swap_step_register <- function(x, name, newTS) {
+  set_chMDB_timestamp(x, name, newTS)
+  invisible()
+}
+
+### Rollback ----
+
+## Undo a pending push: restore the former instance as the current one and
+## drop the staging tables. Like the swap, the function can be called again
+## after an interruption.
+.rollback_chMDB_push <- function(x, name) {
+  pp <- .push_plan(x, name)
+  plan <- pp$plan
+  newTS <- pp$timestamp
+  arch <- plan[which(plan$archive != ""), ]
+
+  ## Timestamps ----
+  tst <- .get_chMDB_tst(x, name)
+  current <- attr(tst, "current")
+  if (!is.na(current) && current == newTS) {
+    stop(
+      "The new instance is already registered as the current one:",
+      " the push cannot be rolled back. Use the 'complete' action."
+    )
+  }
+  tst <- dplyr::select(tst, "timestamp", "table", "instance")
+  if (any(tst$timestamp == newTS)) {
+    .delete_chMDB_timestamps(
+      x,
+      name,
+      sprintf("timestamp = %s", .ts_num(newTS))
+    )
+  }
+  toAdd <- tst |>
+    dplyr::filter(.data$instance %in% arch$archive) |>
+    dplyr::mutate(
+      instance = arch$table[match(.data$instance, arch$archive)]
+    ) |>
+    dplyr::anti_join(tst, by = c("timestamp", "table", "instance"))
+  if (nrow(toAdd) > 0) {
+    ch_insert(
+      con = x$chcon,
+      dbName = name,
+      tableName = "___Timestamps___",
+      value = toAdd
+    )
+  }
+  if (any(tst$instance %in% arch$archive)) {
+    .delete_chMDB_timestamps(
+      x,
+      name,
+      sprintf("instance IN (%s)", .sql_in(arch$archive))
+    )
+  }
+
+  ## Tables ----
+  existing <- list_tables(x$chcon, dbNames = name)$name
+  plan$state <- .push_table_states(plan, existing)
+  wrong <- plan$table[which(plan$state == "inconsistent")]
+  if (length(wrong) > 0) {
+    stop(
+      "Unexpected state of the following tables: ",
+      paste(wrong, collapse = ", ")
+    )
+  }
+  for (i in seq_len(nrow(plan))) {
+    tn <- plan$table[i]
+    sn <- plan$instance[i]
+    an <- plan$archive[i]
+    from <- to <- character()
+    if (plan$state[i] == "swapped") {
+      if (sn != "") {
+        from <- c(from, tn)
+        to <- c(to, sn)
+      }
+      if (an != "") {
+        from <- c(from, an)
+        to <- c(to, tn)
+      }
+    }
+    if (plan$state[i] == "half swapped") {
+      from <- an
+      to <- tn
+    }
+    if (length(from) > 0) {
+      .rename_chTables(x, name, from, to)
+    }
+  }
+
+  ## Drop staging tables ----
+  refs <- .chMDB_table_refs(x, name)
+  toDrop <- c(setdiff(plan$instance, ""), refs$pendingSub) |>
+    intersect(refs$existing) |>
+    setdiff(c(
+      MGT_TABLES,
+      names(CHMDB_DATA_MODEL),
+      refs$natural,
+      refs$naturalSub,
+      refs$instances,
+      refs$instancesSub
+    ))
+  for (tn in toDrop) {
+    get_query(x, sprintf("DROP TABLE `%s`.`%s`", name, tn))
+  }
+  .drop_push_journal(x, name)
+  invisible()
+}
+
+###############################################################################@
+#' Check the consistency of a chMDB in a [chTKCat]
+#'
+#' This function does not modify the database. It reports:
+#'
+#' - a pending push: when a new instance of an MDB is pushed with a timestamp
+#' (see [as_chMDB()]), the data are uploaded in staging tables before being
+#' swapped with the current instance. If this operation has been interrupted
+#' (e.g. the R session has been killed), the push is still pending and it must
+#' be either rolled back or completed with [repair_chMDB()].
+#' - inconsistencies between recorded timestamps and existing tables
+#' - missing tables in the current instance
+#' - orphan tables: tables which are not referenced by any instance of the MDB.
+#'
+#' @param x a [chTKCat] object
+#' @param name the name of the database to check
+#' @param verbose if TRUE (default) a summary of the checks is displayed
+#'
+#' @return An invisible list with the following elements:
+#' - **name**: the name of the database
+#' - **ok**: a logical indicating if the database is consistent
+#' - **pending**: NULL or a list describing the pending push:
+#' the "timestamp" of the new instance,
+#' when it "started", the "user" who started it, if data are "uploaded",
+#' the state of the "tables" and of the "timestamps", if the new instance is
+#' "registered" as the current one, the number of seconds since the "last_write"
+#' (NA if unknown) and the "actions" which can be applied with [repair_chMDB()].
+#' - **issues**: a tibble with the "type" of issue, the "table" and a "detail".
+#' Issues of type "info" are not inconsistencies.
+#' - **orphans**: the names of the orphan tables
+#'
+#' @seealso [repair_chMDB()]
+#'
+#' @export
+#'
+check_chMDB <- function(x, name, verbose = TRUE) {
+  stopifnot(
+    is.chTKCat(x),
+    is.character(name),
+    length(name) == 1,
+    !is.na(name)
+  )
+  if (!name %in% list_MDBs(x, withInfo = FALSE)) {
+    stop("The database does not exist")
+  }
+  refs <- .chMDB_table_refs(x, name)
+  existing <- refs$existing
+  tst <- refs$tst
+  current <- attr(tst, "current")
+  issues <- dplyr::tibble(
+    type = character(),
+    table = character(),
+    detail = character()
+  )
+  add_issues <- function(type, table, detail) {
+    if (length(table) > 0) {
+      issues <<- dplyr::bind_rows(
+        issues,
+        dplyr::tibble(
+          type = type,
+          table = as.character(table),
+          detail = as.character(detail)
+        )
+      )
+    }
+  }
+
+  ## Pending push ----
+  pending <- NULL
+  planTables <- character()
+  swapping <- FALSE
+  if (PUSH_TABLE %in% existing) {
+    pp <- .push_plan(x, name)
+    plan <- pp$plan
+    planTables <- plan$table
+    plan$state <- .push_table_states(plan, existing)
+    arch <- plan[which(plan$archive != ""), ]
+    registered <- !is.na(current) &&
+      !is.na(pp$timestamp) &&
+      current == pp$timestamp
+    archRows <- any(tst$instance %in% arch$archive)
+    oldRows <- any(
+      tst$instance %in% arch$table & tst$timestamp != pp$timestamp
+    )
+    tsState <- dplyr::case_when(
+      registered ~ "new instance registered",
+      archRows & oldRows ~ "archive records inserted",
+      archRows & !oldRows ~ "former records deleted",
+      TRUE ~ "untouched"
+    )
+    swapping <- any(plan$state %in% c("half swapped", "swapped")) ||
+      tsState != "untouched"
+    actions <- character()
+    if (!registered) {
+      actions <- "rollback"
+    }
+    if (pp$uploaded) {
+      actions <- c(actions, "complete")
+    }
+    pending <- list(
+      timestamp = pp$timestamp,
+      started = pp$started,
+      user = pp$user,
+      uploaded = pp$uploaded,
+      tables = dplyr::select(plan, "table", "instance", "archive", "state"),
+      timestamps = tsState,
+      registered = registered,
+      last_write = .chMDB_last_write(
+        x,
+        name,
+        intersect(c(PUSH_TABLE, refs$pending, refs$pendingSub), existing)
+      ),
+      actions = actions
+    )
+  }
+
+  ## Timestamps ----
+  if (nrow(tst) > 0) {
+    missInst <- tst[which(!tst$instance %in% existing), ]
+    add_issues(
+      "missing instance",
+      missInst$instance,
+      sprintf(
+        "Instance of table '%s' at timestamp %s does not exist",
+        missInst$table,
+        format(missInst$timestamp, usetz = TRUE)
+      )
+    )
+    dupl <- tst |>
+      dplyr::distinct(.data$timestamp, .data$table, .data$instance) |>
+      dplyr::count(.data$timestamp, .data$table) |>
+      dplyr::filter(.data$n > 1, !.data$table %in% !!planTables)
+    add_issues(
+      "several instances",
+      dupl$table,
+      sprintf(
+        "%s instances at timestamp %s",
+        dupl$n,
+        format(dupl$timestamp, usetz = TRUE)
+      )
+    )
+    nbCur <- sum(tst$table == "___MDB___" & tst$instance == "___MDB___")
+    if (nbCur > 1) {
+      add_issues(
+        "several current timestamps",
+        "___MDB___",
+        sprintf("%s timestamps refer to the current instance", nbCur)
+      )
+    }
+    if (is.na(current) && !swapping) {
+      add_issues(
+        "info",
+        "___MDB___",
+        paste(
+          "There is no current instance:",
+          "the MDB is archived (see unarchive_chMDB())"
+        )
+      )
+    }
+  }
+
+  ## Current instance ----
+  if (!swapping) {
+    missTab <- setdiff(refs$natural, existing)
+    add_issues(
+      "missing table",
+      missTab,
+      "Table of the current instance which does not exist"
+    )
+    missSub <- setdiff(refs$naturalSub, existing)
+    add_issues(
+      "missing table",
+      missSub,
+      "Sub-table of a matrix of the current instance which does not exist"
+    )
+  }
+
+  ## Orphan tables ----
+  orphans <- setdiff(
+    existing,
+    c(
+      MGT_TABLES,
+      names(CHMDB_DATA_MODEL),
+      refs$natural,
+      refs$naturalSub,
+      refs$instances,
+      refs$instancesSub,
+      refs$pending,
+      refs$pendingSub
+    )
+  )
+
+  toRet <- list(
+    name = name,
+    ok = is.null(pending) &&
+      sum(issues$type != "info") == 0 &&
+      length(orphans) == 0,
+    pending = pending,
+    issues = issues,
+    orphans = orphans
+  )
+
+  ## Summary ----
+  if (verbose) {
+    message(sprintf("Check of the '%s' chMDB", name))
+    if (toRet$ok) {
+      message("- No inconsistency found")
+    }
+    if (!is.null(pending)) {
+      message(sprintf(
+        "- Pending push of instance %s, started on %s by '%s'",
+        format(pending$timestamp, usetz = TRUE),
+        format(pending$started, usetz = TRUE),
+        pending$user
+      ))
+      message(sprintf(
+        "   - Upload: %s",
+        ifelse(pending$uploaded, "complete", "NOT complete")
+      ))
+      stt <- table(pending$tables$state)
+      message(sprintf(
+        "   - Tables: %s",
+        paste(sprintf("%s %s", stt, names(stt)), collapse = ", ")
+      ))
+      message(sprintf("   - Timestamps: %s", pending$timestamps))
+      message(sprintf(
+        "   - Last write: %s",
+        ifelse(
+          is.na(pending$last_write),
+          "unknown (no access to the system.parts table)",
+          sprintf("%s seconds ago", pending$last_write)
+        )
+      ))
+      message(sprintf(
+        "   - Possible actions with repair_chMDB(): %s",
+        paste(sprintf("'%s'", pending$actions), collapse = " or ")
+      ))
+    }
+    for (i in seq_len(nrow(issues))) {
+      message(sprintf(
+        "- %s: %s (%s)",
+        issues$type[i],
+        issues$table[i],
+        issues$detail[i]
+      ))
+    }
+    if (length(orphans) > 0) {
+      message(sprintf(
+        "- %s orphan table(s): %s",
+        length(orphans),
+        paste(utils::head(orphans, 10), collapse = ", ")
+      ))
+      if (length(orphans) > 10) {
+        message("   ...")
+      }
+    }
+  }
+  invisible(toRet)
+}
+
+###############################################################################@
+#' Repair a chMDB in a [chTKCat]
+#'
+#' This function corrects the inconsistencies identified by [check_chMDB()]
+#' which can be safely corrected: an interrupted push (see [as_chMDB()])
+#' and orphan tables. Other issues are only reported because the way to
+#' correct them depends on what should be kept: see [empty_chMDB()],
+#' [unarchive_chMDB()] or push the MDB again.
+#'
+#' @param x a [chTKCat] object
+#' @param name the name of the database to repair
+#' @param action the action to apply to a pending push: there is no default
+#' value and it must be provided only if a push is pending.
+#' - "rollback": the former instance is restored as the current one and the
+#' staging tables are dropped.
+#' - "complete": the former instance is archived and the new instance becomes
+#' the current one. This action is available only if the upload was finished.
+#' @param dropOrphans if TRUE, tables which are not referenced by any
+#' instance of the MDB are dropped (default: FALSE)
+#' @param force by default (FALSE), nothing is done if the tables to
+#' modify have been written during the last 10 minutes, because a push might
+#' still be running in another session. It is also the case when the time of
+#' the last write cannot be determined: it requires to be allowed to query
+#' the "system.parts" table of ClickHouse. Set to TRUE to proceed anyway,
+#' after having checked that no push is running.
+#'
+#' @return The invisible result of [check_chMDB()] after repair.
+#'
+#' @seealso [check_chMDB()]
+#'
+#' @export
+#'
+repair_chMDB <- function(
+  x,
+  name,
+  action,
+  dropOrphans = FALSE,
+  force = FALSE
+) {
+  stopifnot(
+    is.chTKCat(x),
+    is.character(name),
+    length(name) == 1,
+    !is.na(name),
+    is.logical(dropOrphans),
+    length(dropOrphans) == 1,
+    !is.na(dropOrphans),
+    is.logical(force),
+    length(force) == 1,
+    !is.na(force)
+  )
+  if (missing(action)) {
+    action <- as.character(NA)
+  } else {
+    action <- match.arg(action, c("rollback", "complete"))
+  }
+  managed <- list_MDBs(x, withInfo = TRUE) |>
+    dplyr::filter(.data$access == "write and read")
+  if (!name %in% managed$name) {
+    stop(sprintf("No admin permission on '%s' database", name))
+  }
+  ## When the time of the last write is unknown, tables are considered as
+  ## recently written
+  is_recent <- function(age) {
+    is.na(age) || age < 600
+  }
+  when <- function(age) {
+    ifelse(
+      is.na(age),
+      "at an unknown time",
+      sprintf("%s seconds ago", age)
+    )
+  }
+  chk <- check_chMDB(x, name)
+
+  ## Pending push ----
+  if (!is.null(chk$pending)) {
+    possible <- paste(sprintf("'%s'", chk$pending$actions), collapse = " or ")
+    if (is.na(action)) {
+      stop("A push is pending. Choose an action: ", possible)
+    }
+    if (!action %in% chk$pending$actions) {
+      stop(sprintf(
+        "The '%s' action cannot be applied. Possible action: %s",
+        action,
+        possible
+      ))
+    }
+    if (is_recent(chk$pending$last_write) && !force) {
+      stop(
+        sprintf(
+          "Tables of the pending push were written %s:",
+          when(chk$pending$last_write)
+        ),
+        " the push might still be running.",
+        " Set force to TRUE to proceed anyway."
+      )
+    }
+    if (action == "rollback") {
+      message("Roll back the pending push")
+      .rollback_chMDB_push(x, name)
+    } else {
+      message("Complete the pending push")
+      .swap_chMDB_instance(x, name)
+    }
+    update_chMDB_grants(x, name)
+    chk <- check_chMDB(x, name, verbose = FALSE)
+  } else {
+    if (!is.na(action)) {
+      stop("There is no pending push: action must not be provided")
+    }
+  }
+
+  ## Orphan tables ----
+  if (dropOrphans && length(chk$orphans) > 0) {
+    age <- .chMDB_last_write(x, name, chk$orphans)
+    if (is_recent(age) && !force) {
+      stop(
+        sprintf("Orphan tables were written %s:", when(age)),
+        " a push might still be running.",
+        " Set force to TRUE to proceed anyway."
+      )
+    }
+    message(sprintf("Drop %s orphan table(s)", length(chk$orphans)))
+    for (tn in chk$orphans) {
+      get_query(x, sprintf("DROP TABLE `%s`.`%s`", name, tn))
+    }
+  }
+
+  message("After repair:")
+  invisible(check_chMDB(x, name))
+}
+
+
+###############################################################################@
 #' Is a chMDB public
 #'
 #' @param x a [chTKCat] object

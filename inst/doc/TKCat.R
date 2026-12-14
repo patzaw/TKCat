@@ -491,6 +491,9 @@ knitr::opts_chunk$set(eval=TRUE)
 #    lr <- as_memoMDB(lc[[r]])
 #    cr <- as_chMDB(lr, k, overwrite=FALSE)
 # }
+# ## Check the consistency of a chMDB and repair an interrupted push
+# # check_chMDB(k, "CHEMBL")
+# # repair_chMDB(k, "CHEMBL", action="rollback")
 
 ## ----eval=FALSE------------------------------------------------------------------------------------------------
 # empty_chMDB(k, "CHEMBL")

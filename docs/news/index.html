@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TKCat</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +45,15 @@
       <small>Source: <a href="https://github.com/patzaw/TKCat/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.5.0" id="version-150">Version 1.5.0<a class="anchor" aria-label="anchor" href="#version-150"></a></h2>
+<ul><li>
+<code><a href="../reference/as_chMDB.html">as_chMDB()</a></code>: when a new instance of a populated chMDB is pushed with a timestamp, data are now uploaded in staging tables before the current instance is archived. The current instance remains available during the whole upload (it was not available before) and it is not modified if the upload fails (it was left archived before). The archiving of the current instance and the promotion of the new one only rely on table renaming at the end of the upload.</li>
+<li>During such a push, a journal table (<code>___Push___</code>) and staging tables are visible in the database. If the R session is killed during the push, they are left in the database and <code><a href="../reference/as_chMDB.html">as_chMDB()</a></code> does not accept any new push until the pending one is repaired.</li>
+<li>New <code><a href="../reference/check_chMDB.html">check_chMDB()</a></code> function: reports a pending push, inconsistencies between timestamps and tables, missing tables and orphan tables of a chMDB.</li>
+<li>New <code><a href="../reference/repair_chMDB.html">repair_chMDB()</a></code> function: rolls back or completes a pending push and drops orphan tables on request.</li>
+<li>The storage of chMDBs in ClickHouse is not modified: no migration is required and former versions of the package can still read them. However, former versions of the package should not be used to push data in a chMDB with a pending push.</li>
+</ul><!-----------------------------------------------------------------------------></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.2" id="version-142">Version 1.4.2<a class="anchor" aria-label="anchor" href="#version-142"></a></h2>
 <ul><li>The number of rows of parquet files with more than 2^31 - 1 rows is now correctly read: it was <code>NA</code>, making <code><a href="../reference/as_chMDB.html">as_chMDB()</a></code> fail and <code><a href="../reference/dims.html">dims()</a></code> and <code><a href="../reference/as_fileMDB.html">as_fileMDB()</a></code> return wrong information.</li>

@@ -470,6 +470,26 @@ is_current_chMDB <- function(x) {
 ###############################################################################@
 #' Push an [MDB] object in a ClickHouse database
 #'
+#' @details
+#' When a timestamp is provided and the database is already populated
+#' (and `overwrite` is FALSE), the current instance is archived and `x` becomes
+#' the current instance. In this case the push is *staged*: data are first
+#' uploaded in staging tables, next to the current instance which remains
+#' available during the whole upload. Then the current instance is
+#' archived and the staging tables take its place: this swap only relies on
+#' table renaming and takes a few seconds, during which queries on the database
+#' can fail or return a mix of the former and of the new instance.
+#'
+#' If the upload fails, the staging tables are dropped and the current instance
+#' is not modified. If the R session is killed during a staged push, or if the
+#' swap fails, the push remains *pending*: staging tables and a journal table
+#' (`___Push___`) are left in the database and no new push is accepted. Use
+#' [check_chMDB()] to get the state of the database and [repair_chMDB()] to
+#' roll back or to complete the pending push.
+#'
+#' In all the other cases (database not populated yet, or `overwrite` set to
+#' TRUE), data are directly written in the current instance.
+#'
 #' @param x an [MDB] object
 #' @param tkcon a [chTKCat] object
 #' @param timestamp a single POSIXct value as a timestamp for
@@ -656,14 +676,80 @@ as_chMDB <- function(
     toKeep <- character()
   }
 
+  ## A pending push must be completed or rolled back first ----
+  if (.push_journal_exists(tkcon, dbName)) {
+    stop(
+      sprintf("A push is pending or has been interrupted in %s.", dbName),
+      " Use check_chMDB() and repair_chMDB() before pushing a new instance."
+    )
+  }
+
+  ## Staged push ----
+  ## When the current instance must be archived, data are uploaded in staging
+  ## tables: the current instance remains available during the upload.
+  ## The plan of the push is recorded in a journal: see check_chMDB().
+  staged <- makeArchive
+  metaTables <- setdiff(names(CHMDB_DATA_MODEL), MGT_TABLES)
+  toWrite <- setdiff(names(x), toKeep)
+  inst <- rlang::set_names(c(metaTables, toWrite))
+  if (staged) {
+    tablesBefore <- list_tables(con, dbName)$name
+    oldTables <- c(
+      metaTables,
+      get_query(
+        tkcon,
+        sprintf("SELECT name FROM `%s`.`___Tables___`", dbName),
+        format = "TabSeparatedWithNamesAndTypes"
+      )$name
+    ) |>
+      intersect(tablesBefore) |>
+      setdiff(toKeep)
+    planTables <- union(oldTables, names(inst))
+    plan <- dplyr::tibble(
+      timestamp = timestamp,
+      started = Sys.time(),
+      user = con@user,
+      table = planTables,
+      instance = ifelse(
+        planTables %in% names(inst),
+        uuid::UUIDgenerate(n = length(planTables)),
+        ""
+      ),
+      archive = ifelse(
+        planTables %in% oldTables,
+        uuid::UUIDgenerate(n = length(planTables)),
+        ""
+      ),
+      status = "planned"
+    )
+    inst <- rlang::set_names(
+      plan$instance[match(names(inst), plan$table)],
+      names(inst)
+    )
+  }
+  cleanup <- function() {
+    if (staged) {
+      ## The current instance must not be modified:
+      ## only tables created by this push are dropped
+      created <- setdiff(list_tables(con, dbName)$name, tablesBefore)
+      for (tn in created) {
+        try(
+          DBI::dbSendQuery(
+            con,
+            sprintf("DROP TABLE IF EXISTS `%s`.`%s`", dbName, tn)
+          ),
+          silent = TRUE
+        )
+      }
+    } else {
+      empty_chMDB(tkcon, dbName)
+    }
+  }
+
   ## Apply rules before filling ----
   if (makeEmpty) {
     message("Make empty")
     .empty_chMDB(tkcon, dbName, .toKeep = toKeep)
-  }
-  if (makeArchive) {
-    message("Make archive")
-    .archive_chMDB(tkcon, dbName, .toKeep = toKeep)
   }
 
   ## FILL ----
@@ -681,106 +767,138 @@ as_chMDB <- function(
     }
   }
 
-  ### Write DB information ----
-  ch_insert(
-    con = con,
-    dbName = dbName,
-    tableName = "___MDB___",
-    value = dplyr::as_tibble(dbInfo)
-  )
+  fill <- function() {
+    ### Prepare staging tables ----
+    if (staged) {
+      stagingModel <- CHMDB_DATA_MODEL[metaTables, rmForeignKeys = TRUE]
+      names(stagingModel) <- as.character(inst[names(stagingModel)])
+      mergeTrees_from_RelDataModel(con, dbName, stagingModel)
+    }
 
-  ### Write data model ----
-  er <- try(
-    {
-      dbm <- ReDaMoR::toDBM(dataModel)
-      for (mtn in c("indexes", "primaryKeys", "foreignKeys")) {
-        dbm[[mtn]] <- dbm[[mtn]] |>
-          dplyr::mutate(
-            row_order = seq_len(dplyr::n())
-          )
-      }
-      ch_insert(
-        con = con,
-        dbName = dbName,
-        tableName = "___Tables___",
-        value = dbm$tables
-      )
-      ch_insert(
-        con = con,
-        dbName = dbName,
-        tableName = "___Fields___",
-        value = dbm$fields
-      )
-      ch_insert(
-        con = con,
-        dbName = dbName,
-        tableName = "___PrimaryKeys___",
-        value = dbm$primaryKeys
-      )
-      ch_insert(
-        con = con,
-        dbName = dbName,
-        tableName = "___ForeignKeys___",
-        value = dbm$foreignKeys
-      )
-      ch_insert(
-        con = con,
-        dbName = dbName,
-        tableName = "___Indexes___",
-        value = dbm$indexes
-      )
-    },
-    silent = FALSE
-  )
-  if (inherits(er, "try-error")) {
-    empty_chMDB(tkcon, dbName)
-    stop(as.character(er))
-  }
+    ### Write DB information ----
+    ch_insert(
+      con = con,
+      dbName = dbName,
+      tableName = inst[["___MDB___"]],
+      value = dplyr::as_tibble(dbInfo)
+    )
 
-  ### Write collection members ----
-  if (!is.null(collectionMembers)) {
-    er <- try(
-      {
-        ch_insert(
-          con = con,
-          dbName = dbName,
-          tableName = "___CollectionMembers___",
-          value = dplyr::select(
-            collectionMembers,
-            dplyr::all_of(
-              CHMDB_DATA_MODEL$"___CollectionMembers___"$fields$name
-            )
+    ### Write data model ----
+    dbm <- ReDaMoR::toDBM(dataModel)
+    for (mtn in c("indexes", "primaryKeys", "foreignKeys")) {
+      dbm[[mtn]] <- dbm[[mtn]] |>
+        dplyr::mutate(
+          row_order = seq_len(dplyr::n())
+        )
+    }
+    ch_insert(
+      con = con,
+      dbName = dbName,
+      tableName = inst[["___Tables___"]],
+      value = dbm$tables
+    )
+    ch_insert(
+      con = con,
+      dbName = dbName,
+      tableName = inst[["___Fields___"]],
+      value = dbm$fields
+    )
+    ch_insert(
+      con = con,
+      dbName = dbName,
+      tableName = inst[["___PrimaryKeys___"]],
+      value = dbm$primaryKeys
+    )
+    ch_insert(
+      con = con,
+      dbName = dbName,
+      tableName = inst[["___ForeignKeys___"]],
+      value = dbm$foreignKeys
+    )
+    ch_insert(
+      con = con,
+      dbName = dbName,
+      tableName = inst[["___Indexes___"]],
+      value = dbm$indexes
+    )
+
+    ### Write collection members ----
+    if (!is.null(collectionMembers)) {
+      ch_insert(
+        con = con,
+        dbName = dbName,
+        tableName = inst[["___CollectionMembers___"]],
+        value = dplyr::select(
+          collectionMembers,
+          dplyr::all_of(
+            CHMDB_DATA_MODEL$"___CollectionMembers___"$fields$name
           )
         )
-      },
-      silent = FALSE
+      )
+    }
+
+    ### Write data ----
+    dataToWrite <- x[toWrite]
+    modelToWrite <- dataModel[toWrite, rmForeignKeys = TRUE]
+    if (staged && length(toWrite) > 0) {
+      names(modelToWrite) <- as.character(inst[names(modelToWrite)])
+      names(dataToWrite) <- as.character(inst[names(dataToWrite)])
+      message(
+        "Staging tables:\n",
+        paste(
+          sprintf("   %s: %s", inst[toWrite], toWrite),
+          collapse = "\n"
+        )
+      )
+    }
+    mergeTrees_from_RelDataModel(
+      con = con,
+      dbName = dbName,
+      dbm = modelToWrite
     )
-    if (inherits(er, "try-error")) {
-      empty_chMDB(tkcon, dbName)
-      stop(as.character(er))
+    .write_chTables(dataToWrite, con, dbName, by = by)
+
+    if (staged) {
+      .mark_push_uploaded(tkcon, dbName)
     }
   }
-
-  ### Write data ----
-  er <- try(
-    {
-      toWrite <- setdiff(names(x), toKeep)
-      mergeTrees_from_RelDataModel(
-        con = con,
-        dbName = dbName,
-        dbm = dataModel[toWrite, rmForeignKeys = TRUE]
-      )
-      .write_chTables(x[toWrite], con, dbName, by = by)
-    },
-    silent = FALSE
-  )
-  if (inherits(er, "try-error")) {
-    empty_chMDB(tkcon, dbName)
-    stop(as.character(er))
+  if (staged) {
+    ## The journal is also a lock: if it cannot be created (e.g. another
+    ## push has just started), nothing is cleaned up.
+    .write_push_journal(tkcon, dbName, plan)
   }
+  tryCatch(
+    fill(),
+    error = function(e) {
+      cleanup()
+      stop(conditionMessage(e), call. = FALSE)
+    },
+    interrupt = function(e) {
+      if (staged) {
+        cleanup()
+      }
+      stop("Interrupted", call. = FALSE)
+    }
+  )
 
-  ## Set TS if required ----
-  if (setTS) {
+  if (staged) {
+    ## Archive the current instance and promote the new one ----
+    message("Archive the current instance and set timestamp")
+    tryCatch(
+      .swap_chMDB_instance(tkcon, dbName),
+      error = function(e) {
+        stop(
+          "Uploaded data could not be swapped with the current instance: ",
+          conditionMessage(e),
+          "\nNo data has been dropped.",
+          " Use check_chMDB() and repair_chMDB() to complete",
+          " or to roll back the push.",
+          call. = FALSE
+        )
+      }
+    )
+  } else if (setTS) {
+    ## Set TS if required ----
     message("Set timestamp")
     set_chMDB_timestamp(tkcon, dbName, timestamp)
   }

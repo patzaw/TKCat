@@ -41,3 +41,23 @@ A \link{chMDB} object.
 \description{
 Push an \link{MDB} object in a ClickHouse database
 }
+\details{
+When a timestamp is provided and the database is already populated
+(and \code{overwrite} is FALSE), the current instance is archived and \code{x} becomes
+the current instance. In this case the push is \emph{staged}: data are first
+uploaded in staging tables, next to the current instance which remains
+available during the whole upload. Then the current instance is
+archived and the staging tables take its place: this swap only relies on
+table renaming and takes a few seconds, during which queries on the database
+can fail or return a mix of the former and of the new instance.
+
+If the upload fails, the staging tables are dropped and the current instance
+is not modified. If the R session is killed during a staged push, or if the
+swap fails, the push remains \emph{pending}: staging tables and a journal table
+(\verb{___Push___}) are left in the database and no new push is accepted. Use
+\code{\link[=check_chMDB]{check_chMDB()}} to get the state of the database and \code{\link[=repair_chMDB]{repair_chMDB()}} to
+roll back or to complete the pending push.
+
+In all the other cases (database not populated yet, or \code{overwrite} set to
+TRUE), data are directly written in the current instance.
+}
