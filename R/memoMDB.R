@@ -825,10 +825,10 @@ filter_mdb_matrix.memoMDB <- function(x, tableName, ...) {
       dplyr::filter(.data$name == !!f) |>
       dplyr::pull("type")
     if (ft == "row") {
-      fr <- as.character(intersect(iFilter[[f]], rownames(x[[tableName]])))
+      fr <- .dn_pos(iFilter[[f]], rownames(x[[tableName]]))
       frc <- c(frc, "r")
     } else {
-      fc <- as.character(intersect(iFilter[[f]], colnames(x[[tableName]])))
+      fc <- .dn_pos(iFilter[[f]], colnames(x[[tableName]]))
       frc <- c(frc, "c")
     }
   }

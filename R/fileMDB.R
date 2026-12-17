@@ -1439,25 +1439,18 @@ filter_mdb_matrix.fileMDB <- function(x, tableName, .by = 10^5, ...) {
     }
   }
 
-  ## as.character() is required because dimnames of empty dimensions can be
-  ## NULL: indexing with NULL would drop the dimensions.
+  ## Positions are used instead of names because dimnames of empty dimensions
+  ## can be NULL (see .dn_pos()).
   if (frc == "r") {
-    toRet <- toRet[
-      as.character(intersect(fr, rownames(toRet))),
-      ,
-      drop = FALSE
-    ]
+    toRet <- toRet[.dn_pos(fr, rownames(toRet)), , drop = FALSE]
   }
   if (frc == "c") {
-    toRet <- toRet[,
-      as.character(intersect(fc, colnames(toRet))),
-      drop = FALSE
-    ]
+    toRet <- toRet[, .dn_pos(fc, colnames(toRet)), drop = FALSE]
   }
   if (frc == "cr") {
     toRet <- toRet[
-      as.character(intersect(fr, rownames(toRet))),
-      as.character(intersect(fc, colnames(toRet))),
+      .dn_pos(fr, rownames(toRet)),
+      .dn_pos(fc, colnames(toRet)),
       drop = FALSE
     ]
   }
@@ -2078,6 +2071,14 @@ DEFAULT_READ_PARAMS <- list(delim = '\t', na = "NA")
     d <- .file_filtByConta(d, fdb, nfk, dm)
   }
   return(d)
+}
+
+## Positions of the requested names in the dimnames of a matrix.
+## Integer indexing is used instead of character indexing because old
+## versions of the Matrix package (R < 4.4) do not support character
+## indexing, even empty, on dimensions without names.
+.dn_pos <- function(requested, available) {
+  as.integer(stats::na.omit(match(unique(requested), available)))
 }
 
 ## Storage mode of a matrix according to the type of its values
