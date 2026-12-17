@@ -13,7 +13,7 @@ as_parquetMDB(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
@@ -23,7 +23,7 @@ as_parquetMDB(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
@@ -33,7 +33,7 @@ as_parquetMDB(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
@@ -43,7 +43,7 @@ as_parquetMDB(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
@@ -53,7 +53,7 @@ as_parquetMDB(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
@@ -63,7 +63,7 @@ as_parquetMDB(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   rewrite = FALSE,
@@ -78,8 +78,11 @@ as_parquetMDB(
 \item{htmlModel}{a logical. If TRUE (default) the model is also plotted in
 an html file.}
 
-\item{compression}{the compression algorithm used in parquet files
-(default: "zstd"). See \code{\link[arrow:write_parquet]{arrow::write_parquet()}} for available values.}
+\item{compression}{the compression algorithm used in parquet files.
+If NULL (default), "zstd" is used when available in the arrow package,
+"snappy" otherwise, or "uncompressed" if none of them is available.
+See \code{\link[arrow:write_parquet]{arrow::write_parquet()}} for possible values and
+\code{\link[arrow:codec_is_available]{arrow::codec_is_available()}} to check their availability.}
 
 \item{maxCol}{the maximum number of columns for writing a dense matrix in
 a wide format: one column in the parquet file per column of the matrix

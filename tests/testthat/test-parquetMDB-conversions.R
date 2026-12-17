@@ -221,7 +221,7 @@ test_that("a parquetMDB is copied or written again", {
     htmlModel = FALSE,
     maxCol = 5,
     by = 30,
-    compression = "snappy",
+    compression = "uncompressed",
     rewrite = TRUE
   )
   expect_same_tables(p3, mdb)
@@ -257,6 +257,29 @@ test_that("unavailable compression and wrong parameters are rejected", {
   )
   expect_error(as_parquetMDB(mdb, d, htmlModel = FALSE, maxCol = 0))
   expect_false(file.exists(file.path(d, "ptest")))
+})
+
+test_that("the default compression adapts to the arrow build", {
+  expect_true(
+    TKCat:::.pq_compression(NULL) %in% c("zstd", "snappy", "uncompressed")
+  )
+  expect_equal(TKCat:::.pq_compression("gzip"), "gzip")
+
+  ## An arrow build without any optional codec
+  local_mocked_bindings(
+    .pq_codec_is_available = function(x) x == "uncompressed",
+    .package = "TKCat"
+  )
+  expect_equal(TKCat:::.pq_compression(NULL), "uncompressed")
+  mdb <- build_test_mdb()
+  d <- local_dir()
+  expect_error(
+    as_parquetMDB(mdb, d, htmlModel = FALSE, compression = "zstd"),
+    "not available"
+  )
+  p <- as_parquetMDB(mdb, d, htmlModel = FALSE)
+  expect_same_tables(p, mdb)
+  expect_true(is.parquetMDB(read_parquetMDB(file.path(d, "ptest"))))
 })
 
 test_that("a metaMDB with a parquetMDB is written on disk", {

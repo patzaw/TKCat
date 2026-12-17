@@ -9,7 +9,7 @@ as_parquetMDB(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
@@ -20,7 +20,7 @@ as_parquetMDB(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
@@ -31,7 +31,7 @@ as_parquetMDB(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
@@ -42,7 +42,7 @@ as_parquetMDB(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
@@ -53,7 +53,7 @@ as_parquetMDB(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
@@ -64,7 +64,7 @@ as_parquetMDB(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   rewrite = FALSE,
@@ -89,9 +89,13 @@ as_parquetMDB(
 
 - compression:
 
-  the compression algorithm used in parquet files (default: "zstd"). See
+  the compression algorithm used in parquet files. If NULL (default),
+  "zstd" is used when available in the arrow package, "snappy"
+  otherwise, or "uncompressed" if none of them is available. See
   [`arrow::write_parquet()`](https://arrow.apache.org/docs/r/reference/write_parquet.html)
-  for available values.
+  for possible values and
+  [`arrow::codec_is_available()`](https://arrow.apache.org/docs/r/reference/codec_is_available.html)
+  to check their availability.
 
 - maxCol:
 

@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TKCat</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -56,7 +56,7 @@
 <span>  <span class="va">x</span>,</span>
 <span>  <span class="va">path</span>,</span>
 <span>  htmlModel <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  compression <span class="op">=</span> <span class="st">"zstd"</span>,</span>
+<span>  compression <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  maxCol <span class="op">=</span> <span class="va">PQ_MAX_COL</span>,</span>
 <span>  by <span class="op">=</span> <span class="fl">10</span><span class="op">^</span><span class="fl">7</span>,</span>
 <span>  <span class="va">...</span></span>
@@ -67,7 +67,7 @@
 <span>  <span class="va">x</span>,</span>
 <span>  <span class="va">path</span>,</span>
 <span>  htmlModel <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  compression <span class="op">=</span> <span class="st">"zstd"</span>,</span>
+<span>  compression <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  maxCol <span class="op">=</span> <span class="va">PQ_MAX_COL</span>,</span>
 <span>  by <span class="op">=</span> <span class="fl">10</span><span class="op">^</span><span class="fl">7</span>,</span>
 <span>  <span class="va">...</span></span>
@@ -78,7 +78,7 @@
 <span>  <span class="va">x</span>,</span>
 <span>  <span class="va">path</span>,</span>
 <span>  htmlModel <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  compression <span class="op">=</span> <span class="st">"zstd"</span>,</span>
+<span>  compression <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  maxCol <span class="op">=</span> <span class="va">PQ_MAX_COL</span>,</span>
 <span>  by <span class="op">=</span> <span class="fl">10</span><span class="op">^</span><span class="fl">7</span>,</span>
 <span>  <span class="va">...</span></span>
@@ -89,7 +89,7 @@
 <span>  <span class="va">x</span>,</span>
 <span>  <span class="va">path</span>,</span>
 <span>  htmlModel <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  compression <span class="op">=</span> <span class="st">"zstd"</span>,</span>
+<span>  compression <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  maxCol <span class="op">=</span> <span class="va">PQ_MAX_COL</span>,</span>
 <span>  by <span class="op">=</span> <span class="fl">10</span><span class="op">^</span><span class="fl">7</span>,</span>
 <span>  <span class="va">...</span></span>
@@ -100,7 +100,7 @@
 <span>  <span class="va">x</span>,</span>
 <span>  <span class="va">path</span>,</span>
 <span>  htmlModel <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  compression <span class="op">=</span> <span class="st">"zstd"</span>,</span>
+<span>  compression <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  maxCol <span class="op">=</span> <span class="va">PQ_MAX_COL</span>,</span>
 <span>  by <span class="op">=</span> <span class="fl">10</span><span class="op">^</span><span class="fl">7</span>,</span>
 <span>  <span class="va">...</span></span>
@@ -111,7 +111,7 @@
 <span>  <span class="va">x</span>,</span>
 <span>  <span class="va">path</span>,</span>
 <span>  htmlModel <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  compression <span class="op">=</span> <span class="st">"zstd"</span>,</span>
+<span>  compression <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  maxCol <span class="op">=</span> <span class="va">PQ_MAX_COL</span>,</span>
 <span>  by <span class="op">=</span> <span class="fl">10</span><span class="op">^</span><span class="fl">7</span>,</span>
 <span>  rewrite <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -137,8 +137,11 @@ an html file.</p></dd>
 
 
 <dt id="arg-compression">compression<a class="anchor" aria-label="anchor" href="#arg-compression"></a></dt>
-<dd><p>the compression algorithm used in parquet files
-(default: "zstd"). See <code><a href="https://arrow.apache.org/docs/r/reference/write_parquet.html" class="external-link">arrow::write_parquet()</a></code> for available values.</p></dd>
+<dd><p>the compression algorithm used in parquet files.
+If NULL (default), "zstd" is used when available in the arrow package,
+"snappy" otherwise, or "uncompressed" if none of them is available.
+See <code><a href="https://arrow.apache.org/docs/r/reference/write_parquet.html" class="external-link">arrow::write_parquet()</a></code> for possible values and
+<code><a href="https://arrow.apache.org/docs/r/reference/codec_is_available.html" class="external-link">arrow::codec_is_available()</a></code> to check their availability.</p></dd>
 
 
 <dt id="arg-maxcol">maxCol<a class="anchor" aria-label="anchor" href="#arg-maxcol"></a></dt>

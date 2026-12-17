@@ -268,8 +268,11 @@ as_fileMDB <- function(
 #' @param path the path where the MDB should be written
 #' @param htmlModel a logical. If TRUE (default) the model is also plotted in
 #' an html file.
-#' @param compression the compression algorithm used in parquet files
-#' (default: "zstd"). See [arrow::write_parquet()] for available values.
+#' @param compression the compression algorithm used in parquet files.
+#' If NULL (default), "zstd" is used when available in the arrow package,
+#' "snappy" otherwise, or "uncompressed" if none of them is available.
+#' See [arrow::write_parquet()] for possible values and
+#' [arrow::codec_is_available()] to check their availability.
 #' @param maxCol the maximum number of columns for writing a dense matrix in
 #' a wide format: one column in the parquet file per column of the matrix
 #' (default: 1000). Dense matrices with more columns are written in a long
@@ -289,7 +292,7 @@ as_parquetMDB <- function(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...

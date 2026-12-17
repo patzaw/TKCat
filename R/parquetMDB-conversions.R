@@ -9,11 +9,12 @@ as_parquetMDB.memoMDB <- function(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
 ) {
+  compression <- .pq_compression(compression)
   .pq_check_write_params(compression, maxCol, by)
   sk <- .write_mdb_skeleton(x, path, htmlModel = htmlModel)
   dm <- sk$dataModel
@@ -60,11 +61,12 @@ as_parquetMDB.fileMDB <- function(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
 ) {
+  compression <- .pq_compression(compression)
   .pq_check_write_params(compression, maxCol, by)
   sk <- .write_mdb_skeleton(x, path, htmlModel = htmlModel)
   dm <- sk$dataModel
@@ -130,11 +132,12 @@ as_parquetMDB.chMDB <- function(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
 ) {
+  compression <- .pq_compression(compression)
   .pq_check_write_params(compression, maxCol, by)
   sk <- .write_mdb_skeleton(x, path, htmlModel = htmlModel)
   dm <- sk$dataModel
@@ -307,11 +310,12 @@ as_parquetMDB.metaMDB <- function(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   ...
 ) {
+  compression <- .pq_compression(compression)
   .pq_check_write_params(compression, maxCol, by)
   sk <- .write_mdb_skeleton(x, path, htmlModel = htmlModel)
   dm <- sk$dataModel
@@ -385,12 +389,13 @@ as_parquetMDB.parquetMDB <- function(
   x,
   path,
   htmlModel = TRUE,
-  compression = "zstd",
+  compression = NULL,
   maxCol = PQ_MAX_COL,
   by = 10^7,
   rewrite = FALSE,
   ...
 ) {
+  compression <- .pq_compression(compression)
   .pq_check_write_params(compression, maxCol, by)
   stopifnot(is.logical(rewrite), length(rewrite) == 1, !is.na(rewrite))
   sk <- .write_mdb_skeleton(x, path, htmlModel = htmlModel)
@@ -654,6 +659,25 @@ as_fileMDB.parquetMDB <- function(
   ))
 }
 
+## Wrapper allowing to mock the availability of codecs in tests
+.pq_codec_is_available <- function(x) {
+  arrow::codec_is_available(x)
+}
+
+## Default compression: the best codec available in the arrow build
+## (optional codecs, such as zstd, are not provided by all the builds)
+.pq_compression <- function(compression = NULL) {
+  if (!is.null(compression)) {
+    return(compression)
+  }
+  for (codec in c("zstd", "snappy")) {
+    if (.pq_codec_is_available(codec)) {
+      return(codec)
+    }
+  }
+  return("uncompressed")
+}
+
 .pq_check_write_params <- function(compression, maxCol, by) {
   stopifnot(
     is.character(compression),
@@ -668,7 +692,7 @@ as_fileMDB.parquetMDB <- function(
     !is.na(by),
     by >= 1
   )
-  if (!arrow::codec_is_available(compression)) {
+  if (!.pq_codec_is_available(compression)) {
     stop(sprintf(
       "The %s compression is not available in the arrow package",
       compression

@@ -1,5 +1,15 @@
 # Changelog
 
+## Version 1.5.3
+
+- [`as_parquetMDB()`](https://patzaw.github.io/TKCat/reference/as_parquetMDB.md):
+  the default compression (`compression = NULL`) now depends on the
+  codecs available in the installed *arrow* package: “zstd” if
+  available, “snappy” otherwise, or no compression if none of them is
+  available. The “zstd” codec is not provided by all the builds of
+  *arrow* and the former default (`compression = "zstd"`) raised an
+  error in such cases.
+
 ## Version 1.5.2
 
 - R \>= 4.2 is now required (requirement of the arrow package).
