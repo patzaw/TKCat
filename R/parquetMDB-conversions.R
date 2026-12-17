@@ -1198,42 +1198,138 @@ as_fileMDB.parquetMDB <- function(
 ###############################################################################@
 ## Helpers: ClickHouse ----
 
-## Insert a parquet file in a ClickHouse table without loading the data in R
-.pq_ch_post <- function(con, dbName, tableName, file) {
+## Insert a parquet file in a ClickHouse table without loading the data in R.
+## When a file is sent, the ClickHouseHTTP driver (>= 1.2.0) does not abort
+## the request when ClickHouse stays silent for a long time.
+## - queryId: identifier of the query in ClickHouse: it allows waiting for
+## the end of the query after a failure on the client side
+## - timeout: maximum duration of the request in seconds (0: no limit)
+.pq_ch_post <- function(
+  con,
+  dbName,
+  tableName,
+  file,
+  queryId = uuid::UUIDgenerate(),
+  timeout = 0
+) {
   DBI::dbSendQuery(
     con,
     sprintf("INSERT INTO `%s`.`%s` FORMAT Parquet", dbName, tableName),
-    file = file
+    file = file,
+    query_id = queryId,
+    curl_options = list(timeout = timeout)
   )
   invisible(TRUE)
 }
 
-## Try to insert a parquet file directly in a ClickHouse table and call
-## the fallback function in case of failure after emptying the table.
-.pq_ch_insert_file <- function(con, dbName, tableName, file, fallback) {
-  if (.pq_nrow(file) == 0) {
+.ch_count_rows <- function(con, dbName, tableName) {
+  as.numeric(
+    DBI::dbGetQuery(
+      con,
+      sprintf("SELECT count() AS n FROM `%s`.`%s`", dbName, tableName),
+      format = "TabSeparatedWithNamesAndTypes"
+    )$n
+  )
+}
+
+## Remove all the records of a table. The TRUNCATE privilege is not granted
+## to all the users allowed to write in a chMDB: records are deleted in this
+## case.
+.ch_empty_table <- function(con, dbName, tableName) {
+  tryCatch(
+    DBI::dbSendQuery(
+      con,
+      sprintf("TRUNCATE TABLE `%s`.`%s`", dbName, tableName)
+    ),
+    error = function(e) {
+      DBI::dbSendQuery(
+        con,
+        sprintf(
+          paste(
+            "ALTER TABLE `%s`.`%s` DELETE WHERE 1",
+            "SETTINGS mutations_sync = 1"
+          ),
+          dbName,
+          tableName
+        )
+      )
+    }
+  )
+  invisible()
+}
+
+## Try to insert a parquet file directly in an empty ClickHouse table and
+## call the fallback function in case of failure after emptying the table.
+##
+## The client can get an error (e.g. a network issue) whereas the insertion
+## is still running in ClickHouse: records would then be added after the table
+## has been emptied and they would be duplicated by the fallback function.
+## Therefore, in case of failure, the function waits for the end of the query
+## in ClickHouse. If this wait fails, the error is not caught: the table must
+## not be modified when the insertion may still be running.
+## Then, if all the records of the file are in the table, the insertion is
+## considered as successful.
+##
+## The table MUST be empty when the function is called: the completion of
+## the insertion is assessed by comparing the number of records in the table
+## to the number of records in the file.
+##
+## - timeout: maximum duration of the request in seconds (0: no limit);
+## only intended for testing failures on the client side.
+.pq_ch_insert_file <- function(
+  con,
+  dbName,
+  tableName,
+  file,
+  fallback,
+  timeout = 0
+) {
+  n <- .pq_nrow(file)
+  if (n == 0) {
     return(invisible())
   }
+  queryId <- uuid::UUIDgenerate()
   done <- tryCatch(
-    .pq_ch_post(con, dbName, tableName, file),
+    .pq_ch_post(
+      con,
+      dbName,
+      tableName,
+      file,
+      queryId = queryId,
+      timeout = timeout
+    ),
     error = function(e) {
       message(
         sprintf(
-          "%s cannot be directly inserted in ClickHouse: ",
+          "Direct insertion of %s in ClickHouse failed:\n   ",
           basename(file)
         ),
-        "it is read by batches in R.\n",
-        "   ",
         conditionMessage(e)
       )
       FALSE
     }
   )
   if (!done) {
-    DBI::dbSendQuery(
-      con,
-      sprintf("TRUNCATE TABLE `%s`.`%s`", dbName, tableName)
+    ClickHouseHTTP::ch_wait_query(con, queryId)
+    if (.ch_count_rows(con, dbName, tableName) == n) {
+      message(
+        sprintf(
+          "   All the %s records of %s are in ClickHouse: ",
+          format(n, scientific = FALSE),
+          basename(file)
+        ),
+        "the insertion was completed."
+      )
+      return(invisible())
+    }
+    message(
+      sprintf(
+        "%s cannot be directly inserted in ClickHouse: ",
+        basename(file)
+      ),
+      "it is read by batches in R."
     )
+    .ch_empty_table(con, dbName, tableName)
     fallback()
   }
   invisible()

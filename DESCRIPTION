@@ -1,7 +1,7 @@
 Package: TKCat
 Type: Package
 Title: Tailored Knowledge Catalog
-Version: 1.5.0
+Version: 1.5.1
 Authors@R: c(
     person(
         "Patrice", "Godard",
@@ -32,7 +32,7 @@ Depends:
    visNetwork,
    dplyr
 Imports:
-   ClickHouseHTTP,
+   ClickHouseHTTP (>= 1.2.0),
    rlang,
    tidyselect,
    askpass,

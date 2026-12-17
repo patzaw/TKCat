@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TKCat</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +45,15 @@
       <small>Source: <a href="https://github.com/patzaw/TKCat/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.5.1" id="version-151">Version 1.5.1<a class="anchor" aria-label="anchor" href="#version-151"></a></h2>
+<ul><li>Version 1.2.0 or later of the <em>ClickHouseHTTP</em> package is now required. With this version, a request sending data to ClickHouse is not aborted anymore when ClickHouse needs more than 600 seconds to process them (“Operation too slow” error). It applies to all the uploads done by <code><a href="../reference/as_chMDB.html">as_chMDB()</a></code>, whatever the MDB implementation.</li>
+<li>Direct insertion of parquet files in ClickHouse (<code><a href="../reference/as_chMDB.html">as_chMDB()</a></code> applied to a parquetMDB), when the request fails on the client side:
+<ul><li>The end of the insertion in ClickHouse is now awaited before going further: the insertion could still be running and its records were then duplicated by the insertion by batches in R.</li>
+<li>If all the records of the file are finally in ClickHouse, the insertion is considered as successful and data are not inserted again by batches.</li>
+<li>Before the insertion by batches, the table is emptied by deleting its records when the user is not allowed to truncate it (e.g. administrators of the chMDB who are not administrators of the chTKCat instance): the insertion by batches failed in this case.</li>
+</ul></li>
+</ul><!-----------------------------------------------------------------------------></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.5.0" id="version-150">Version 1.5.0<a class="anchor" aria-label="anchor" href="#version-150"></a></h2>
 <ul><li>

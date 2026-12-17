@@ -1,5 +1,28 @@
 # Changelog
 
+## Version 1.5.1
+
+- Version 1.2.0 or later of the *ClickHouseHTTP* package is now
+  required. With this version, a request sending data to ClickHouse is
+  not aborted anymore when ClickHouse needs more than 600 seconds to
+  process them (“Operation too slow” error). It applies to all the
+  uploads done by
+  [`as_chMDB()`](https://patzaw.github.io/TKCat/reference/as_chMDB.md),
+  whatever the MDB implementation.
+- Direct insertion of parquet files in ClickHouse
+  ([`as_chMDB()`](https://patzaw.github.io/TKCat/reference/as_chMDB.md)
+  applied to a parquetMDB), when the request fails on the client side:
+  - The end of the insertion in ClickHouse is now awaited before going
+    further: the insertion could still be running and its records were
+    then duplicated by the insertion by batches in R.
+  - If all the records of the file are finally in ClickHouse, the
+    insertion is considered as successful and data are not inserted
+    again by batches.
+  - Before the insertion by batches, the table is emptied by deleting
+    its records when the user is not allowed to truncate it
+    (e.g. administrators of the chMDB who are not administrators of the
+    chTKCat instance): the insertion by batches failed in this case.
+
 ## Version 1.5.0
 
 - [`as_chMDB()`](https://patzaw.github.io/TKCat/reference/as_chMDB.md):
