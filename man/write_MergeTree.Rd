@@ -14,6 +14,7 @@ write_MergeTree(
   rtypes = NULL,
   nullable = NULL,
   lowCardinality = NULL,
+  codecs = NULL,
   sortKey = NULL,
   indexes = NULL,
   projections = NULL,
@@ -37,6 +38,12 @@ which are nullable (default: NULL)}
 
 \item{lowCardinality}{a character vector indicating the name of the columns
 with low cardinality (default: NULL)}
+
+\item{codecs}{a named character vector giving the ClickHouse compression
+codecs of some columns (default: NULL): names are column names and values
+are codec pipelines (e.g., \code{c(i = "Delta, Default")}).
+Columns which are not listed use the default compression of the server.
+(see https://clickhouse.com/docs/sql-reference/statements/create/table#column_compression_codec)}
 
 \item{sortKey}{a character vector indicating the name of the columns
 used in the sort key. If NULL (default), all the non-nullable columns

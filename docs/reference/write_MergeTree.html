@@ -17,7 +17,7 @@ table"><!-- Global site tag (gtag.js) - Google Analytics --><script async src="h
 
     <a class="navbar-brand me-2" href="../index.html">TKCat</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -66,6 +66,7 @@ table</p>
 <span>  rtypes <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  nullable <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  lowCardinality <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  codecs <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  sortKey <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  indexes <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  projections <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -106,6 +107,14 @@ which are nullable (default: NULL)</p></dd>
 <dt id="arg-lowcardinality">lowCardinality<a class="anchor" aria-label="anchor" href="#arg-lowcardinality"></a></dt>
 <dd><p>a character vector indicating the name of the columns
 with low cardinality (default: NULL)</p></dd>
+
+
+<dt id="arg-codecs">codecs<a class="anchor" aria-label="anchor" href="#arg-codecs"></a></dt>
+<dd><p>a named character vector giving the ClickHouse compression
+codecs of some columns (default: NULL): names are column names and values
+are codec pipelines (e.g., <code>c(i = "Delta, Default")</code>).
+Columns which are not listed use the default compression of the server.
+(see https://clickhouse.com/docs/sql-reference/statements/create/table#column_compression_codec)</p></dd>
 
 
 <dt id="arg-sortkey">sortKey<a class="anchor" aria-label="anchor" href="#arg-sortkey"></a></dt>

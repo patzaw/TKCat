@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TKCat</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +45,13 @@
       <small>Source: <a href="https://github.com/patzaw/TKCat/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.5.2" id="version-152">Version 1.5.2<a class="anchor" aria-label="anchor" href="#version-152"></a></h2>
+<ul><li>
+<code><a href="../reference/write_MergeTree.html">write_MergeTree()</a></code>: new <code>codecs</code> argument to set the ClickHouse compression codecs of some columns.</li>
+<li>
+<code><a href="../reference/as_chMDB.html">as_chMDB()</a></code>: the tables storing the values of matrices in a long format (sparse matrices and matrices with many columns) are now created with a <code>Delta</code> codec on their <code>i</code> and <code>j</code> columns, whatever the MDB implementation. These tables are sorted by <code>(i, j)</code> and the default compression of ClickHouse was not efficient on such incrementing integers: <code>j</code> could take more space than the values themselves. The compression applied after the delta is still the default one of the server. Tables already in ClickHouse are not modified: a chMDB benefits from the codec when it is pushed again.</li>
+</ul><!-----------------------------------------------------------------------------></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.5.1" id="version-151">Version 1.5.1<a class="anchor" aria-label="anchor" href="#version-151"></a></h2>
 <ul><li>Version 1.2.0 or later of the <em>ClickHouseHTTP</em> package is now required. With this version, a request sending data to ClickHouse is not aborted anymore when ClickHouse needs more than 600 seconds to process them (“Operation too slow” error). It applies to all the uploads done by <code><a href="../reference/as_chMDB.html">as_chMDB()</a></code>, whatever the MDB implementation.</li>

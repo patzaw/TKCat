@@ -1496,6 +1496,7 @@ as_fileMDB.parquetMDB <- function(
       ),
       rtypes = c("i" = "integer", "j" = "integer", "x" = xtype),
       nullable = nullable,
+      codecs = CH_IJ_CODECS,
       sortKey = c("i", "j")
     )
     xrtypes <- c("i" = "integer", "j" = "integer", "x" = xtype)

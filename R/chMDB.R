@@ -2613,6 +2613,7 @@ filter_mdb_matrix.chMDB <- function(x, tableName, ...) {
           ),
           rtypes = c("i" = "integer", "j" = "integer", "x" = vtype),
           nullable = nullable,
+          codecs = CH_IJ_CODECS,
           sortKey = c("i", "j")
         )
         chTables <- list_tables(

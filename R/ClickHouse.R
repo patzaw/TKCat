@@ -77,6 +77,12 @@ list_tables.DBIConnection <- function(
 }
 
 
+## Compression codecs of the i and j columns of the tables storing the values
+## of matrices in a long format (i, j, x): these tables are sorted by (i, j)
+## and the default compression is not efficient on incrementing integers.
+## "Default" refers to the default compression of the ClickHouse server.
+CH_IJ_CODECS <- c("i" = "Delta, Default", "j" = "Delta, Default")
+
 ###############################################################################@
 #' Write a Clickhouse
 #' [MergeTree](https://clickhouse.com/docs/en/engines/table-engines/mergetree-family/mergetree/)
@@ -92,6 +98,11 @@ list_tables.DBIConnection <- function(
 #' which are nullable (default: NULL)
 #' @param lowCardinality a character vector indicating the name of the columns
 #' with low cardinality (default: NULL)
+#' @param codecs a named character vector giving the ClickHouse compression
+#' codecs of some columns (default: NULL): names are column names and values
+#' are codec pipelines (e.g., `c(i = "Delta, Default")`).
+#' Columns which are not listed use the default compression of the server.
+#' (see https://clickhouse.com/docs/sql-reference/statements/create/table#column_compression_codec)
 #' @param sortKey a character vector indicating the name of the columns
 #' used in the sort key. If NULL (default), all the non-nullable columns
 #' are used in the key.
@@ -120,6 +131,7 @@ write_MergeTree <- function(
   rtypes = NULL,
   nullable = NULL,
   lowCardinality = NULL,
+  codecs = NULL,
   sortKey = NULL,
   indexes = NULL,
   projections = NULL,
@@ -135,6 +147,12 @@ write_MergeTree <- function(
     !is.na(tableName),
     is.data.frame(value),
     all(nullable %in% colnames(value)),
+    is.null(codecs) ||
+      (is.character(codecs) &&
+        !is.null(names(codecs)) &&
+        !any(is.na(codecs)) &&
+        !any(duplicated(names(codecs))) &&
+        all(names(codecs) %in% colnames(value))),
     all(sortKey %in% colnames(value))
   )
 
@@ -204,6 +222,9 @@ write_MergeTree <- function(
             cn,
             chtypes[cn]
           )
+          if (cn %in% names(codecs)) {
+            toRet <- sprintf("%s CODEC(%s)", toRet, codecs[cn])
+          }
           return(toRet)
         }
       )),

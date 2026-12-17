@@ -913,6 +913,7 @@ filter_mdb_matrix.memoMDB <- function(x, tableName, ...) {
           value = tw,
           rtypes = c("i" = "integer", "j" = "integer", "x" = "numeric"),
           nullable = nullable,
+          codecs = CH_IJ_CODECS,
           sortKey = c("i", "j"),
           by = by
         )
@@ -991,6 +992,7 @@ filter_mdb_matrix.memoMDB <- function(x, tableName, ...) {
               "x" = vtype
             ),
             nullable = nullable,
+            codecs = CH_IJ_CODECS,
             sortKey = c("i", "j")
           )
 

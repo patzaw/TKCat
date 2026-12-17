@@ -1576,6 +1576,7 @@ DEFAULT_READ_PARAMS <- list(delim = '\t', na = "NA")
           ),
           rtypes = c("i" = "integer", "j" = "integer", "x" = "numeric"),
           nullable = nullable,
+          codecs = CH_IJ_CODECS,
           sortKey = c("i", "j")
         )
         readr::read_delim_chunked(
@@ -1670,6 +1671,7 @@ DEFAULT_READ_PARAMS <- list(delim = '\t', na = "NA")
             ),
             rtypes = c("i" = "integer", "j" = "integer", "x" = vtype),
             nullable = nullable,
+            codecs = CH_IJ_CODECS,
             sortKey = c("i", "j")
           )
           ## Values (fill table and rows)

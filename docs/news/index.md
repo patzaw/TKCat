@@ -1,5 +1,21 @@
 # Changelog
 
+## Version 1.5.2
+
+- [`write_MergeTree()`](https://patzaw.github.io/TKCat/reference/write_MergeTree.md):
+  new `codecs` argument to set the ClickHouse compression codecs of some
+  columns.
+- [`as_chMDB()`](https://patzaw.github.io/TKCat/reference/as_chMDB.md):
+  the tables storing the values of matrices in a long format (sparse
+  matrices and matrices with many columns) are now created with a
+  `Delta` codec on their `i` and `j` columns, whatever the MDB
+  implementation. These tables are sorted by `(i, j)` and the default
+  compression of ClickHouse was not efficient on such incrementing
+  integers: `j` could take more space than the values themselves. The
+  compression applied after the delta is still the default one of the
+  server. Tables already in ClickHouse are not modified: a chMDB
+  benefits from the codec when it is pushed again.
+
 ## Version 1.5.1
 
 - Version 1.2.0 or later of the *ClickHouseHTTP* package is now
