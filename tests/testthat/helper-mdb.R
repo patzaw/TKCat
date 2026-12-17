@@ -112,6 +112,21 @@ local_dir <- function(env = parent.frame()) {
   return(d)
 }
 
+## A base matrix without names on empty dimensions: depending on the version
+## of the Matrix package, empty dimnames are kept or dropped.
+comparable_matrix <- function(d) {
+  d <- as.matrix(d)
+  dn <- dimnames(d)
+  if (!is.null(dn)) {
+    dn <- lapply(dn, function(x) if (length(x) == 0) NULL else x)
+    if (all(vapply(dn, is.null, logical(1)))) {
+      dn <- NULL
+    }
+    dimnames(d) <- dn
+  }
+  return(d)
+}
+
 ## Tables of an MDB loaded in R and made comparable
 comparable_tables <- function(x, sorted = FALSE) {
   if (is.MDB(x)) {
@@ -119,7 +134,7 @@ comparable_tables <- function(x, sorted = FALSE) {
   }
   lapply(x, function(d) {
     if (inherits(d, c("matrix", "Matrix"))) {
-      d <- as.matrix(d)
+      d <- comparable_matrix(d)
       if (sorted) {
         d <- d[sort(rownames(d)), sort(colnames(d)), drop = FALSE]
       }

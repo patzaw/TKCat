@@ -58,7 +58,11 @@ test_that("empty matrices are read from text files", {
         )) {
           fm <- do.call(filter_mdb_matrix, c(list(f, tn), a))
           mm <- do.call(filter_mdb_matrix, c(list(m, tn), a))
-          expect_equal(as.matrix(fm), as.matrix(mm), info = paste(v, tn))
+          expect_equal(
+            comparable_matrix(fm),
+            comparable_matrix(mm),
+            info = paste(v, tn)
+          )
         }
       }
       expect_same_tables(
