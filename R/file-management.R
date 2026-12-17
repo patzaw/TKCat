@@ -91,6 +91,9 @@ parse_R_helpers <- function(code, ...) {
   for (on in names(add_obj)) {
     assign(on, add_obj[[on]])
   }
+  ## Normalize line endings: helpers read from files checked out with CRLF
+  ## (e.g. on Windows) would otherwise fail to parse
+  code <- gsub("\r\n?", "\n", code)
   eval(parse(text = code))
   rdoc <- roxygen2::parse_text(code, env = environment())
   rdoc <- do.call(
