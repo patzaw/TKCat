@@ -3,6 +3,7 @@
 
 ## Version 1.5.2
 
+- R >= 4.2 is now required (requirement of the arrow package).
 - `write_MergeTree()`: new `codecs` argument to set the ClickHouse compression
 codecs of some columns.
 - `as_chMDB()`: the tables storing the values of matrices in a long format
