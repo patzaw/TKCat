@@ -17,8 +17,13 @@ CHMDB_DATA_MODEL <- ReDaMoR::read_json_data_model(
   )
 )
 
+## Journal of a staged push: this table is not part of CHMDB_DATA_MODEL and
+## exists in a chMDB only while a staged push is pending (see as_chMDB())
+PUSH_TABLE <- "___Push___"
+
 MGT_TABLES <- c(
   "___Timestamps___",
   "___Public___",
-  "___MDBUsers___"
+  "___MDBUsers___",
+  PUSH_TABLE
 )

@@ -1,6 +1,109 @@
 <!----------------------------------------------------------------------------->
 <!----------------------------------------------------------------------------->
 
+## Version 1.5.1
+
+- Version 1.2.0 or later of the *ClickHouseHTTP* package is now required.
+With this version, a request sending data to ClickHouse is not aborted
+anymore when ClickHouse needs more than 600 seconds to process them
+("Operation too slow" error). It applies to all the uploads done by
+`as_chMDB()`, whatever the MDB implementation.
+- Direct insertion of parquet files in ClickHouse (`as_chMDB()` applied to a
+parquetMDB), when the request fails on the client side:
+   - The end of the insertion in ClickHouse is now awaited before going
+   further: the insertion could still be running and its records were then
+   duplicated by the insertion by batches in R.
+   - If all the records of the file are finally in ClickHouse, the insertion
+   is considered as successful and data are not inserted again by batches.
+   - Before the insertion by batches, the table is emptied by deleting its
+   records when the user is not allowed to truncate it (e.g. administrators
+   of the chMDB who are not administrators of the chTKCat instance): the
+   insertion by batches failed in this case.
+
+<!----------------------------------------------------------------------------->
+## Version 1.5.0
+
+- `as_chMDB()`: when a new instance of a populated chMDB is pushed with a
+timestamp, data are now uploaded in staging tables before the current instance
+is archived. The current instance remains available during the whole upload
+(it was not available before) and it is not modified if the upload fails
+(it was left archived before). The archiving of the current instance and
+the promotion of the new one only rely on table renaming at the end of the
+upload.
+- During such a push, a journal table (`___Push___`) and staging tables are
+visible in the database. If the R session is killed during the push, they are
+left in the database and `as_chMDB()` does not accept any new push until the
+pending one is repaired.
+- New `check_chMDB()` function: reports a pending push, inconsistencies
+between timestamps and tables, missing tables and orphan tables of a chMDB.
+- New `repair_chMDB()` function: rolls back or completes a pending push and
+drops orphan tables on request.
+- The storage of chMDBs in ClickHouse is not modified: no migration is
+required and former versions of the package can still read them. However,
+former versions of the package should not be used to push data in a chMDB
+with a pending push.
+
+<!----------------------------------------------------------------------------->
+## Version 1.4.2
+
+- The number of rows of parquet files with more than 2^31 - 1 rows is now
+correctly read: it was `NA`, making `as_chMDB()` fail and `dims()` and
+`as_fileMDB()` return wrong information.
+
+<!----------------------------------------------------------------------------->
+## Version 1.4.1
+
+- Parquet files are not memory mapped anymore when read: on Windows, mapped
+files could not be overwritten, moved or removed, making
+`as_parquetMDB()` fail on metaMDB.
+- The *promises* and *markdown* packages are not imported anymore:
+*promises* was not used directly and markdown texts are now rendered with
+`shiny::markdown()`.
+
+<!----------------------------------------------------------------------------->
+## Version 1.4.0
+
+- New MDB implementation relying on [parquet](https://parquet.apache.org/)
+files: `parquetMDB()` and `read_parquetMDB()`. A parquetMDB is similar to a
+fileMDB but columns are typed according to the data model, the exact dimensions
+of the tables are read from the metadata of the files (`dims()`) and filters
+are applied when reading the files (`filter()`, `filter_with_tables()`,
+`filter_mdb_matrix()`).
+- New `as_parquetMDB()` function to write any MDB in parquet files.
+Text files of a fileMDB are converted without loading the data in R.
+A parquetMDB can be converted with `as_fileMDB()`, `as_memoMDB()` and
+`as_chMDB()`.
+- New `scan_MDBs()` function scanning a directory for fileMDB and
+parquetMDB. `scan_fileMDBs()` is deprecated.
+- `read_KMR()` reads KMR written in text or parquet files.
+- `data_files()` and `data_file_size()` also support parquetMDB.
+- The [arrow](https://arrow.apache.org/docs/r/) package is now imported.
+- Tests relying on the testthat package have been added.
+- Vignettes: parquetMDB are described in `vignette("TKCat")`.
+- Bug fixes:
+   - Matrices without any value, row or column are now correctly read from
+   text files (fileMDB): `data_tables()`, `heads()`, `filter_mdb_matrix()`,
+   `filter_with_tables()` and `as_fileMDB()`.
+   - Sparse matrices read from text files keep the last rows and columns
+   when they do not have any value.
+   - `as_fileMDB()` supports MDB without any table and therefore
+   metaMDB without relational table.
+   - `filter_mdb_matrix()` keeps the dimensions of sparse matrices
+   without any row or column.
+   - `dims()` returns the "bytes" column for chMDB without any table.
+   - `as_fileMDB()` on a chMDB does not reduce the size of the batch
+   after each table anymore.
+   - `$.chMDB` is documented with chMDB instead of fileMDB.
+- When creating a fileMDB, the first records confronted to the data model are
+now read by TKCat the same way as when getting the data.
+- **Authorship**: the parquetMDB implementation, the related conversion
+functions, `scan_MDBs()`, their documentation and the tests added in this
+version were written by Claude (Anthropic's AI model, Claude Code),
+under the supervision of the package maintainer.
+
+<!----------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------->
+
 ## Version 1.3.1
 
 - `list_chMDB_timestamps()` now warns when several current timestamps

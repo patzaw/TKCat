@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TKCat</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +45,63 @@
       <small>Source: <a href="https://github.com/patzaw/TKCat/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.5.1" id="version-151">Version 1.5.1<a class="anchor" aria-label="anchor" href="#version-151"></a></h2>
+<ul><li>Version 1.2.0 or later of the <em>ClickHouseHTTP</em> package is now required. With this version, a request sending data to ClickHouse is not aborted anymore when ClickHouse needs more than 600 seconds to process them (“Operation too slow” error). It applies to all the uploads done by <code><a href="../reference/as_chMDB.html">as_chMDB()</a></code>, whatever the MDB implementation.</li>
+<li>Direct insertion of parquet files in ClickHouse (<code><a href="../reference/as_chMDB.html">as_chMDB()</a></code> applied to a parquetMDB), when the request fails on the client side:
+<ul><li>The end of the insertion in ClickHouse is now awaited before going further: the insertion could still be running and its records were then duplicated by the insertion by batches in R.</li>
+<li>If all the records of the file are finally in ClickHouse, the insertion is considered as successful and data are not inserted again by batches.</li>
+<li>Before the insertion by batches, the table is emptied by deleting its records when the user is not allowed to truncate it (e.g. administrators of the chMDB who are not administrators of the chTKCat instance): the insertion by batches failed in this case.</li>
+</ul></li>
+</ul><!-----------------------------------------------------------------------------></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.5.0" id="version-150">Version 1.5.0<a class="anchor" aria-label="anchor" href="#version-150"></a></h2>
+<ul><li>
+<code><a href="../reference/as_chMDB.html">as_chMDB()</a></code>: when a new instance of a populated chMDB is pushed with a timestamp, data are now uploaded in staging tables before the current instance is archived. The current instance remains available during the whole upload (it was not available before) and it is not modified if the upload fails (it was left archived before). The archiving of the current instance and the promotion of the new one only rely on table renaming at the end of the upload.</li>
+<li>During such a push, a journal table (<code>___Push___</code>) and staging tables are visible in the database. If the R session is killed during the push, they are left in the database and <code><a href="../reference/as_chMDB.html">as_chMDB()</a></code> does not accept any new push until the pending one is repaired.</li>
+<li>New <code><a href="../reference/check_chMDB.html">check_chMDB()</a></code> function: reports a pending push, inconsistencies between timestamps and tables, missing tables and orphan tables of a chMDB.</li>
+<li>New <code><a href="../reference/repair_chMDB.html">repair_chMDB()</a></code> function: rolls back or completes a pending push and drops orphan tables on request.</li>
+<li>The storage of chMDBs in ClickHouse is not modified: no migration is required and former versions of the package can still read them. However, former versions of the package should not be used to push data in a chMDB with a pending push.</li>
+</ul><!-----------------------------------------------------------------------------></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.4.2" id="version-142">Version 1.4.2<a class="anchor" aria-label="anchor" href="#version-142"></a></h2>
+<ul><li>The number of rows of parquet files with more than 2^31 - 1 rows is now correctly read: it was <code>NA</code>, making <code><a href="../reference/as_chMDB.html">as_chMDB()</a></code> fail and <code><a href="../reference/dims.html">dims()</a></code> and <code><a href="../reference/as_fileMDB.html">as_fileMDB()</a></code> return wrong information.</li>
+</ul><!-----------------------------------------------------------------------------></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.4.1" id="version-141">Version 1.4.1<a class="anchor" aria-label="anchor" href="#version-141"></a></h2>
+<ul><li>Parquet files are not memory mapped anymore when read: on Windows, mapped files could not be overwritten, moved or removed, making <code><a href="../reference/as_parquetMDB.html">as_parquetMDB()</a></code> fail on metaMDB.</li>
+<li>The <em>promises</em> and <em>markdown</em> packages are not imported anymore: <em>promises</em> was not used directly and markdown texts are now rendered with <code><a href="https://rdrr.io/pkg/shiny/man/markdown.html" class="external-link">shiny::markdown()</a></code>.</li>
+</ul><!-----------------------------------------------------------------------------></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.4.0" id="version-140">Version 1.4.0<a class="anchor" aria-label="anchor" href="#version-140"></a></h2>
+<ul><li>New MDB implementation relying on <a href="https://parquet.apache.org/" class="external-link">parquet</a> files: <code><a href="../reference/parquetMDB.html">parquetMDB()</a></code> and <code><a href="../reference/read_parquetMDB.html">read_parquetMDB()</a></code>. A parquetMDB is similar to a fileMDB but columns are typed according to the data model, the exact dimensions of the tables are read from the metadata of the files (<code><a href="../reference/dims.html">dims()</a></code>) and filters are applied when reading the files (<code><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter()</a></code>, <code><a href="../reference/filter_with_tables.html">filter_with_tables()</a></code>, <code><a href="../reference/filter_mdb_matrix.html">filter_mdb_matrix()</a></code>).</li>
+<li>New <code><a href="../reference/as_parquetMDB.html">as_parquetMDB()</a></code> function to write any MDB in parquet files. Text files of a fileMDB are converted without loading the data in R. A parquetMDB can be converted with <code><a href="../reference/as_fileMDB.html">as_fileMDB()</a></code>, <code><a href="../reference/as_memoMDB.html">as_memoMDB()</a></code> and <code><a href="../reference/as_chMDB.html">as_chMDB()</a></code>.</li>
+<li>New <code><a href="../reference/scan_MDBs.html">scan_MDBs()</a></code> function scanning a directory for fileMDB and parquetMDB. <code><a href="../reference/scan_fileMDBs.html">scan_fileMDBs()</a></code> is deprecated.</li>
+<li>
+<code><a href="../reference/read_KMR.html">read_KMR()</a></code> reads KMR written in text or parquet files.</li>
+<li>
+<code><a href="../reference/data_files.html">data_files()</a></code> and <code><a href="../reference/data_file_size.html">data_file_size()</a></code> also support parquetMDB.</li>
+<li>The <a href="https://arrow.apache.org/docs/r/" class="external-link">arrow</a> package is now imported.</li>
+<li>Tests relying on the testthat package have been added.</li>
+<li>Vignettes: parquetMDB are described in <code><a href="../articles/TKCat.html">vignette("TKCat")</a></code>.</li>
+<li>Bug fixes:
+<ul><li>Matrices without any value, row or column are now correctly read from text files (fileMDB): <code><a href="../reference/data_tables.html">data_tables()</a></code>, <code><a href="../reference/heads.html">heads()</a></code>, <code><a href="../reference/filter_mdb_matrix.html">filter_mdb_matrix()</a></code>, <code><a href="../reference/filter_with_tables.html">filter_with_tables()</a></code> and <code><a href="../reference/as_fileMDB.html">as_fileMDB()</a></code>.</li>
+<li>Sparse matrices read from text files keep the last rows and columns when they do not have any value.</li>
+<li>
+<code><a href="../reference/as_fileMDB.html">as_fileMDB()</a></code> supports MDB without any table and therefore metaMDB without relational table.</li>
+<li>
+<code><a href="../reference/filter_mdb_matrix.html">filter_mdb_matrix()</a></code> keeps the dimensions of sparse matrices without any row or column.</li>
+<li>
+<code><a href="../reference/dims.html">dims()</a></code> returns the “bytes” column for chMDB without any table.</li>
+<li>
+<code><a href="../reference/as_fileMDB.html">as_fileMDB()</a></code> on a chMDB does not reduce the size of the batch after each table anymore.</li>
+<li>
+<code>$.chMDB</code> is documented with chMDB instead of fileMDB.</li>
+</ul></li>
+<li>When creating a fileMDB, the first records confronted to the data model are now read by TKCat the same way as when getting the data.</li>
+<li>
+<strong>Authorship</strong>: the parquetMDB implementation, the related conversion functions, <code><a href="../reference/scan_MDBs.html">scan_MDBs()</a></code>, their documentation and the tests added in this version were written by Claude (Anthropic’s AI model, Claude Code), under the supervision of the package maintainer.</li>
+</ul><!-----------------------------------------------------------------------------><!-----------------------------------------------------------------------------></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.3.1" id="version-131">Version 1.3.1<a class="anchor" aria-label="anchor" href="#version-131"></a></h2>
 <ul><li>

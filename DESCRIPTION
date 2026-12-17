@@ -1,12 +1,13 @@
 Package: TKCat
 Type: Package
 Title: Tailored Knowledge Catalog
-Version: 1.3.1
+Version: 1.5.1
 Authors@R: c(
     person(
         "Patrice", "Godard",
         role = c("aut", "cre","cph"),
-        email = "patrice.godard@gmail.com"
+        email = "patrice.godard@gmail.com",
+        comment = c(ORCID = "0000-0001-6257-9730")
     )
     )
 Description: Facilitate the management of data from knowledge
@@ -31,7 +32,7 @@ Depends:
    visNetwork,
    dplyr
 Imports:
-   ClickHouseHTTP,
+   ClickHouseHTTP (>= 1.2.0),
    rlang,
    tidyselect,
    askpass,
@@ -43,11 +44,10 @@ Imports:
    readr,
    jsonlite,
    jsonvalidate (>= 1.3.2),
-   markdown,
-   promises,
    future,
    xml2,
    Matrix,
+   arrow,
    uuid,
    crayon,
    roxygen2
@@ -57,9 +57,12 @@ Suggests:
    RClickhouse,
    stringr,
    data.tree,
-   BED
+   BED,
+   testthat (>= 3.0.0),
+   withr
 License: GPL-3
 Encoding: UTF-8
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2
+Config/testthat/edition: 3

@@ -262,6 +262,81 @@ as_fileMDB <- function(
 
 
 ###############################################################################@
+#' Write an MDB object in parquet files
+#'
+#' @param x an MDB object
+#' @param path the path where the MDB should be written
+#' @param htmlModel a logical. If TRUE (default) the model is also plotted in
+#' an html file.
+#' @param compression the compression algorithm used in parquet files
+#' (default: "zstd"). See [arrow::write_parquet()] for available values.
+#' @param maxCol the maximum number of columns for writing a dense matrix in
+#' a wide format: one column in the parquet file per column of the matrix
+#' (default: 1000). Dense matrices with more columns are written in a long
+#' format (see [parquetMDB]). Sparse matrices are always written in a long
+#' format.
+#' @param by the size of the batch: number of records to write
+#' together (default: 10^7)
+#' @param ... method specific parameters
+#'
+#' @return A [parquetMDB] object.
+#'
+#' @seealso [read_parquetMDB()], [as_fileMDB()]
+#'
+#' @export
+#'
+as_parquetMDB <- function(
+  x,
+  path,
+  htmlModel = TRUE,
+  compression = "zstd",
+  maxCol = PQ_MAX_COL,
+  by = 10^7,
+  ...
+) {
+  UseMethod("as_parquetMDB", x)
+}
+
+
+###############################################################################@
+#' Get the data files from an [MDB] stored in files
+#'
+#' @param x an [MDB] object stored in files: a [fileMDB] or a [parquetMDB]
+#' @param ... method specific parameters
+#'
+#' @return a list with "dataFiles" and "readParameters" for reading the files.
+#' There is no read parameter for [parquetMDB] (empty list).
+#' For [parquetMDB] the data file of a matrix stored
+#' in a long format is a directory.
+#'
+#' @export
+#'
+data_files <- function(x, ...) {
+  UseMethod("data_files", x)
+}
+
+
+###############################################################################@
+#' Get the size of data files from an [MDB] stored in files
+#'
+#' @param x an [MDB] object stored in files: a [fileMDB] or a [parquetMDB]
+#' @param hr a logical indicating if the values should be "human readable".
+#' (default: FALSE)
+#' @param ... method specific parameters
+#'
+#' @return a tibble with the name of the table, the size of the files in
+#' bytes (hr=FALSE) or as a character vector with units (hr=TRUE)
+#' and a logical indicating if the file is compressed. For [parquetMDB]
+#' the compression is internal to the parquet files and not reported (NA).
+#'
+#' @export
+#'
+data_file_size <- function(x, hr = FALSE, ...) {
+  UseMethod("data_file_size", x)
+}
+
+
+###############################################################################@
 #' List available [MDB]
 #'
 #' @param x a [TKCat] related object (e.g. [chTKCat])

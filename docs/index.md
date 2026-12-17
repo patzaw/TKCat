@@ -2,6 +2,7 @@
 
 [![CRAN_Status_Badge](https://www.r-pkg.org/badges/version/TKCat)](https://cran.r-project.org/package=TKCat)
 [![](https://cranlogs.r-pkg.org/badges/TKCat)](https://cran.r-project.org/package=TKCat)
+[![R-CMD-check](https://github.com/patzaw/TKCat/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/patzaw/TKCat/actions/workflows/R-CMD-check.yaml)
 
 The aim of [TKCat](https://patzaw.github.io/TKCat/) (Tailored Knowledge
 Catalog) is to facilitate the management of data from knowledge
@@ -66,15 +67,13 @@ The following R packages available on CRAN are required:
   Robust JSON Parser and Generator for R
 - [jsonvalidate](https://CRAN.R-project.org/package=jsonvalidate):
   Validate ‘JSON’ Schema
-- [markdown](https://CRAN.R-project.org/package=markdown): A Thin
-  Wrapper of ‘litedown’ to Render Markdown Documents
-- [promises](https://CRAN.R-project.org/package=promises): Abstractions
-  for Promise-Based Asynchronous Programming
 - [future](https://CRAN.R-project.org/package=future): Unified Parallel
   and Distributed Processing in R for Everyone
 - [xml2](https://CRAN.R-project.org/package=xml2): Parse XML
 - [Matrix](https://CRAN.R-project.org/package=Matrix): Sparse and Dense
   Matrix Classes and Methods
+- [arrow](https://CRAN.R-project.org/package=arrow): Integration to
+  ‘Apache’ ‘Arrow’
 - [uuid](https://CRAN.R-project.org/package=uuid): Tools for Generating
   and Handling of UUIDs
 - [crayon](https://CRAN.R-project.org/package=crayon): Colored Terminal
@@ -96,6 +95,10 @@ And those are suggested:
   Purpose Hierarchical Data Structure
 - [BED](https://CRAN.R-project.org/package=BED): Biological Entity
   Dictionary (BED)
+- [testthat](https://CRAN.R-project.org/package=testthat): Unit Testing
+  for R
+- [withr](https://CRAN.R-project.org/package=withr): Run Code ‘With’
+  Temporarily Modified Global State
 
 ### From github
 
@@ -154,9 +157,10 @@ pak::pkg_install("github::patzaw/TKCat")
     [ClickHouse](https://clickhouse.com/) system through the
     [ClickHouseHTTP](https://github.com/patzaw/ClickHouseHTTP) or
     [RClickhouse](https://github.com/IMSMWU/RClickhouse) packages.
-  - **TKCat** implements 3 main types of MDB based on files, memory
-    tables or ClickHouse database. It also provides mechanisms to
-    automatically convert from and to any of these implementations.
+  - **TKCat** implements 4 main types of MDB based on text files,
+    parquet files, memory tables or ClickHouse database. It also
+    provides mechanisms to automatically convert from and to any of
+    these implementations.
   - **TKCat** supports catalogs of MDBs facilitating the exploration of
     existing data. It also allows the integration of different MDBs
     through the automatic identification of similar concepts
