@@ -345,19 +345,30 @@ test_that("a direct insertion failing on client side is not duplicated", {
   TKCat:::.ch_empty_table(k$chcon, dbName, "slow")
   expect_equal(count(), 0)
 
-  ## The client stops after 2 seconds but ClickHouse completes the insertion
-  expect_message(
-    expect_message(
-      TKCat:::.pq_ch_insert_file(con, dbName, "slow", f, fallback, timeout = 2),
-      "Direct insertion of slow.parquet in ClickHouse failed"
-    ),
-    "the insertion was completed"
+  ## The client stops after 2 seconds. Depending on the version of ClickHouse,
+  ## the insertion is then completed or cancelled when waiting for its end:
+  ## in both cases records must be neither duplicated nor added afterwards.
+  msgs <- testthat::capture_messages(
+    TKCat:::.pq_ch_insert_file(con, dbName, "slow", f, fallback, timeout = 2)
   )
-  expect_equal(count(), 6)
-  expect_equal(fallbacks, 0)
+  expect_match(
+    msgs,
+    "Direct insertion of slow.parquet in ClickHouse failed",
+    all = FALSE
+  )
+  if (any(grepl("the insertion was completed", msgs))) {
+    expect_equal(fallbacks, 0)
+    expect_equal(count(), 6)
+  } else {
+    expect_match(msgs, "cannot be directly inserted", all = FALSE)
+    expect_equal(fallbacks, 1)
+    expect_equal(count(), 2)
+  }
+  n_after <- count()
   Sys.sleep(8)
-  expect_equal(count(), 6)
+  expect_equal(count(), n_after)
   TKCat:::.ch_empty_table(k$chcon, dbName, "slow")
+  fallbacks <- 0
 
   ## Incomplete insertion: the table is emptied before inserting by batches
   f2 <- file.path(d, "slow2.parquet")
