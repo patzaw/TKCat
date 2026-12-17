@@ -605,7 +605,7 @@ instance (local or remote).
 
 #### Requirements
 
-- R (\>= 4.1) installed
+- R (\>= 4.2) installed
 - TKCat package (version \>= 1.3.0) installed
 - `Rscript` command available in PATH
 - A chTKCat instance reachable from the machine

@@ -2,6 +2,7 @@
 
 ## Version 1.5.2
 
+- R \>= 4.2 is now required (requirement of the arrow package).
 - [`write_MergeTree()`](https://patzaw.github.io/TKCat/reference/write_MergeTree.md):
   new `codecs` argument to set the ClickHouse compression codecs of some
   columns.

@@ -68,7 +68,7 @@ anything and it cannot modify grants:
 
 ### Requirements
 
-- R (\>= 4.1) and the TKCat package (version \>= 1.3.0) installed on the
+- R (\>= 4.2) and the TKCat package (version \>= 1.3.0) installed on the
   computer running the MCP client:
 
 ``` r
